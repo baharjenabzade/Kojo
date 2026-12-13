@@ -1,0 +1,44 @@
+import { createAdventure, myAdventures, winnerPlace } from "@/lib/adventure";
+import { handle } from "@/lib/http";
+import { TEHRAN } from "@/lib/osm";
+import { currentUser, ensureUser } from "@/lib/session";
+
+export const GET = () =>
+  handle(async () => {
+    const user = await currentUser();
+    if (!user) return { adventures: [] };
+    return {
+      adventures: myAdventures(user.id).map((a) => ({
+        code: a.code, name: a.name, city: a.city, date: a.date, time: a.time, status: a.status,
+        members: a.members, isHost: a.host_id === user.id, winner: winnerPlace(a),
+      })),
+    };
+  });
+
+type Body = { name?: string; hostName?: string; city?: string; lat?: number; lng?: number; date?: string; time?: string; groupSize?: number; initialPref?: string };
+
+export const POST = (req: Request) =>
+  handle(async () => {
+    const b = (await req.json()) as Body;
+    const errors: Record<string, string> = {};
+    if (!b.name?.trim()) errors.name = "Give your adventure a name.";
+    if (!b.hostName?.trim()) errors.hostName = "Tell the group who's hosting.";
+    if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) errors.date = "Pick a date.";
+    else if (b.date < new Date().toISOString().slice(0, 10)) errors.date = "That date has passed.";
+    if (!b.time || !/^\d{2}:\d{2}$/.test(b.time)) errors.time = "Pick a time.";
+    const size = Number(b.groupSize);
+    if (!Number.isInteger(size) || size < 2 || size > 30) errors.groupSize = "Groups are 2 to 30 people.";
+    if (Object.keys(errors).length) return Response.json({ errors }, { status: 422 });
+    const user = await ensureUser(b.hostName);
+    const code = createAdventure(user, {
+      name: b.name!.trim().slice(0, 60),
+      city: (b.city || TEHRAN.name).trim().slice(0, 60),
+      lat: Number.isFinite(b.lat) ? b.lat! : TEHRAN.lat,
+      lng: Number.isFinite(b.lng) ? b.lng! : TEHRAN.lng,
+      date: b.date!,
+      time: b.time!,
+      groupSize: size,
+      initialPref: (b.initialPref || "").trim().slice(0, 200),
+    });
+    return { code };
+  });

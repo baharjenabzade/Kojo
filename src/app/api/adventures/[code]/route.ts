@@ -1,0 +1,67 @@
+import {
+  byCode, closeVoting, hostDecide, isMember, join, pinPlace, savePrefs, startDiscovery, undoVote, viewState, vote,
+} from "@/lib/adventure";
+import { CATEGORIES } from "@/lib/categories";
+import { handle } from "@/lib/http";
+import { getPlace } from "@/lib/osm";
+import { ATMOSPHERES, CONSTRAINTS } from "@/lib/recommend";
+import { currentUser, ensureUser } from "@/lib/session";
+import type { CategoryId, Prefs } from "@/lib/types";
+
+type Ctx = { params: Promise<{ code: string }> };
+
+async function load(ctx: Ctx) {
+  const adv = byCode((await ctx.params).code);
+  if (!adv) throw new Error("We couldn't find an adventure with that code.");
+  return adv;
+}
+
+export const GET = (_req: Request, ctx: Ctx) =>
+  handle(async () => viewState(await load(ctx), await currentUser()));
+
+const pick = <T extends string>(xs: unknown, allowed: readonly T[]) =>
+  Array.isArray(xs) ? (xs.filter((x) => allowed.includes(x as T)) as T[]) : [];
+
+function cleanPrefs(p: Partial<Prefs>): Prefs {
+  return {
+    interests: pick(p.interests, CATEGORIES.map((c) => c.id) as CategoryId[]),
+    budget: [1, 2, 3, 4].includes(Number(p.budget)) ? (Number(p.budget) as Prefs["budget"]) : undefined,
+    distanceKm: [1, 3, 5, 10].includes(Number(p.distanceKm)) ? Number(p.distanceKm) : undefined,
+    atmosphere: pick(p.atmosphere, ATMOSPHERES.map((a) => a.id)),
+    when: typeof p.when === "string" ? p.when.slice(0, 20) : undefined,
+    constraints: pick(p.constraints, CONSTRAINTS.map((c) => c.id)),
+    notes: typeof p.notes === "string" ? p.notes.slice(0, 300) : undefined,
+  };
+}
+
+type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number };
+
+export const POST = (req: Request, ctx: Ctx) =>
+  handle(async () => {
+    const adv = await load(ctx);
+    const b = (await req.json()) as Body;
+    if (b.action === "join") {
+      if (!b.name?.trim() && !(await currentUser())?.name) throw new Error("Pick a nickname so the group knows it's you.");
+      const user = await ensureUser(b.name);
+      join(adv, user);
+      return viewState(byCode(adv.code)!, user);
+    }
+    const user = await currentUser();
+    if (!user || !isMember(adv, user.id)) throw new Error("Join this adventure first.");
+    switch (b.action) {
+      case "prefs": savePrefs(adv, user, cleanPrefs(b.prefs ?? {}), !!b.done); break;
+      case "start": startDiscovery(adv, user); break;
+      case "vote": vote(adv, user, String(b.placeId), Number(b.value)); break;
+      case "undo": undoVote(adv, user); break;
+      case "close": closeVoting(adv, user); break;
+      case "decide": hostDecide(adv, user, String(b.placeId)); break;
+      case "pin": {
+        const place = await getPlace(String(b.placeId));
+        if (!place) throw new Error("We couldn't find that place.");
+        pinPlace(adv, user, place);
+        break;
+      }
+      default: throw new Error("Unknown action.");
+    }
+    return viewState(byCode(adv.code)!, user);
+  });

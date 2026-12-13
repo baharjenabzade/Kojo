@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f1e5;
+  --color-sheet: #fffefa;
+  --color-sand: #ede3d1;
+  --color-sage: #dce5d9;
+  --color-peach: #f1c6a9;
+  --color-forest: #557568;
+  --color-forest-deep: #46645a;
+  --color-pine: #263d35;
+  --color-pine-2: #314c42;
+  --color-terracotta: #d8896c;
+  --color-terracotta-deep: #a55a3f;
+  --color-ink: #29332f;
+  --color-ink-soft: #56625c;
+  --color-line: #e5dbc8;
+
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sheet: 28px;
+  --radius-panel: 22px;
+  --radius-card: 18px;
+  --radius-btn: 13px;
+  --radius-field: 12px;
+
+  --shadow-soft: 0 1px 2px rgb(38 61 53 / 0.06), 0 10px 28px -14px rgb(38 61 53 / 0.22);
+  --shadow-float: 0 2px 4px rgb(38 61 53 / 0.08), 0 24px 48px -20px rgb(38 61 53 / 0.35);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: "ss01";
+  }
+  ::selection {
+    background: var(--color-peach);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--color-forest);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  input, textarea {
+    caret-color: var(--color-terracotta-deep);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cdbfa6 transparent;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 60, "WONK" 0;
+    letter-spacing: -0.02em;
+  }
+  .sheet {
+    @apply bg-sheet rounded-[var(--radius-sheet)];
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 30px 60px -40px rgb(38 61 53 / 0.35);
+  }
+  .panel {
+    @apply rounded-[var(--radius-panel)] border border-line bg-sheet;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-btn)] px-4 font-semibold text-[15px] select-none cursor-pointer;
+    min-height: 44px;
+    transition: background-color 160ms var(--ease-out), color 160ms, box-shadow 160ms, transform 120ms;
+    touch-action: manipulation;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .btn-primary {
+    @apply bg-forest text-white;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.15) inset, 0 6px 16px -8px rgb(38 61 53 / 0.6);
+  }
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-forest-deep;
+  }
+  .btn-pine {
+    @apply bg-pine text-sheet;
+  }
+  .btn-pine:hover:not(:disabled) {
+    @apply bg-pine-2;
+  }
+  .btn-ghost {
+    @apply border border-line bg-sheet text-pine;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    @apply border-forest/40 bg-sage/40;
+  }
+  .btn-quiet {
+    @apply text-pine;
+  }
+  .btn-quiet:hover:not(:disabled) {
+    @apply bg-sand/70;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-sheet px-3 text-[14px] font-medium text-ink cursor-pointer select-none;
+    min-height: 38px;
+    transition: background-color 160ms var(--ease-out), border-color 160ms, color 160ms;
+  }
+  .chip:hover {
+    @apply border-forest/40;
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-checked="true"],
+  .chip[data-on="true"] {
+    @apply border-forest bg-forest text-white;
+  }
+  .field {
+    @apply w-full rounded-[var(--radius-field)] border border-line bg-sheet px-3.5 text-[16px] text-ink placeholder:text-ink-soft/80;
+    min-height: 46px;
+    transition: border-color 160ms, box-shadow 160ms;
+  }
+  .field:focus {
+    @apply border-forest outline-none;
+    box-shadow: 0 0 0 3px rgb(85 117 104 / 0.18);
+  }
+  .field[aria-invalid="true"] {
+    @apply border-terracotta-deep;
+  }
+  .label {
+    @apply mb-1.5 block text-[14px] font-semibold text-pine;
+  }
+  .meta {
+    @apply text-[13px] text-ink-soft;
+  }
+}
+
+/* Leaflet sits inside our rounded panels. */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-sand);
+}
+.kojo-marker {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px 12px 12px 3px;
+  background: var(--color-sheet);
+  color: var(--color-pine);
+  border: 1.5px solid var(--color-pine);
+  box-shadow: 0 6px 14px -6px rgb(38 61 53 / 0.6);
+  transform: rotate(-45deg);
+  transition: background-color 160ms;
+}
+.kojo-marker > svg {
+  transform: rotate(45deg);
+}
+.kojo-marker[data-active="true"] {
+  background: var(--color-terracotta);
+  color: var(--color-ink);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Landing hero: slow drift plus a soft moving patch of sunlight. */
+@keyframes hero-drift {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to { transform: scale(1.12) translate3d(-1.5%, -2%, 0); }
+}
+@keyframes hero-sun {
+  0%, 100% { opacity: 0.35; transform: translate3d(-6%, 0, 0); }
+  50% { opacity: 0.6; transform: translate3d(6%, 3%, 0); }
+}
+.hero-drift { animation: hero-drift 28s ease-in-out infinite alternate; will-change: transform; }
+.hero-sun {
+  background: radial-gradient(55% 45% at 30% 25%, rgb(255 236 200 / 0.55), transparent 70%);
+  mix-blend-mode: soft-light;
+  animation: hero-sun 14s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-drift, .hero-sun { animation: none; }
+}
+
+/* Landing entrance: copy settles in, the hero plate unfolds, the floating cards arrive last. */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+}
+@keyframes hero-plate {
+  from { clip-path: inset(0 0 100% 0 round 32px); transform: scale(0.98); }
+  to { clip-path: inset(0 0 0 0 round 32px); transform: none; }
+}
+@keyframes hero-pop {
+  from { opacity: 0; transform: translateY(18px) scale(0.94); }
+}
+.hero-rise { animation: hero-rise 700ms var(--ease-out) both; }
+.hero-plate { animation: hero-plate 900ms var(--ease-out) 120ms both; }
+.hero-pop { animation: hero-pop 600ms var(--ease-out) 700ms both; }
+.hero-pop-late { animation-delay: 850ms; }
+
+/* How-it-works: the dashed path draws itself as the steps scroll into view. */
+@supports (animation-timeline: view()) {
+  @keyframes step-line { from { transform: scaleX(0); } }
+  @keyframes step-icon { from { transform: scale(0.8); opacity: 0.3; } }
+  .step-line { transform-origin: left; animation: step-line linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+  .step-icon { animation: step-icon linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
+  /* Closing banner: the painting slides slightly as it passes. */
+  @keyframes cta-parallax { from { transform: scale(1.12) translateY(-5%); } to { transform: scale(1.12) translateY(5%); } }
+  .cta-parallax { animation: cta-parallax linear both; animation-timeline: view(); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise, .hero-pop { animation: hero-fade 200ms ease-out both; }
+  .hero-plate, .step-line, .step-icon, .cta-parallax { animation: none; }
+}
+@keyframes hero-fade { from { opacity: 0; } }

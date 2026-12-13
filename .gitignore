@@ -1,0 +1,12 @@
+node_modules
+.next
+data/*.db*
+.env*.local
+.env
+next-env.d.ts
+*.tsbuildinfo
+.impeccable/questions
+.impeccable/mocks
+.impeccable/review
+.playwright-mcp
+.claude/settings.local.json
