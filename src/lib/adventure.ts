@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { db, tx } from "./db";
 import { recommend } from "./recommend";
+import { tasteFrom, type TasteRow } from "./taste";
 import { tally } from "./tally";
 import type { User } from "./session";
 import type { AdventureStatus, Place, Prefs, Rec } from "./types";
@@ -80,7 +81,7 @@ function recsFor(advId: number, round: number): Rec[] {
 export function startDiscovery(adv: AdventureRow, user: User) {
   if (adv.host_id !== user.id) throw new Error("Only the host can start discovery.");
   if (adv.status !== "lobby" && !(adv.status === "done" && !adv.winner)) throw new Error("Discovery has already started.");
-  const ready = db.prepare("SELECT prefs FROM members WHERE adventure_id = ? AND prefs_done = 1").all(adv.id) as { prefs: string }[];
+  const ready = db.prepare("SELECT user_id, prefs FROM members WHERE adventure_id = ? AND prefs_done = 1").all(adv.id) as { user_id: string; prefs: string }[];
   if (!ready.length) throw new Error("At least one person needs to share preferences first.");
   db.prepare("DELETE FROM recs WHERE adventure_id = ?").run(adv.id);
   db.prepare("DELETE FROM votes WHERE adventure_id = ?").run(adv.id);
@@ -95,6 +96,7 @@ export function startDiscovery(adv: AdventureRow, user: User) {
     members: ready.map((r) => JSON.parse(r.prefs) as Prefs),
     pinned,
     initialPref: adv.initial_pref,
+    taste: groupTaste(adv.id, ready.map((r) => r.user_id)),
   })
     .then(({ recs, usedAI }) =>
       tx(() => {
@@ -108,6 +110,25 @@ export function startDiscovery(adv: AdventureRow, user: User) {
       db.prepare("UPDATE adventures SET status = 'lobby', error = ? WHERE id = ?").run(e.message.slice(0, 300), adv.id);
       logEvent(adv.id, null, "error", "Discovery hit a snag: " + e.message.slice(0, 120));
     });
+}
+
+/** What these people liked, passed and saved before, excluding this adventure. */
+function groupTaste(advId: number, userIds: string[]) {
+  const ph = userIds.map(() => "?").join(",");
+  const rows = [
+    ...db.prepare(
+      `SELECT json_extract(r.place, '$.category') category, v.value value, COUNT(*) n FROM votes v
+       JOIN recs r ON r.adventure_id = v.adventure_id AND r.round = v.round AND r.place_id = v.place_id
+       WHERE v.round = 1 AND v.adventure_id <> ? AND v.user_id IN (${ph}) GROUP BY 1, 2`,
+    ).all(advId, ...userIds),
+    ...db.prepare(`SELECT json_extract(place, '$.category') category, 2 value, COUNT(*) n FROM saved WHERE user_id IN (${ph}) GROUP BY 1`).all(...userIds),
+  ] as TasteRow[];
+  const ids = (sql: string, ...args: (string | number)[]) => new Set((db.prepare(sql).all(...args) as { id: string }[]).map((r) => r.id));
+  return {
+    ...tasteFrom(rows),
+    likedIds: ids(`SELECT DISTINCT place_id id FROM votes WHERE value = 1 AND adventure_id <> ? AND user_id IN (${ph})`, advId, ...userIds),
+    savedIds: ids(`SELECT DISTINCT place_id id FROM saved WHERE user_id IN (${ph})`, ...userIds),
+  };
 }
 
 function memberIds(advId: number) {

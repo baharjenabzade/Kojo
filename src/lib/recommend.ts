@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { CATEGORIES, CATEGORY_BY_ID } from "./categories";
 import { isOpenAt } from "./hours";
+import { tasteHighlights, type Taste } from "./taste";
 import { attachImages, distanceKm, searchPlaces } from "./osm";
 import type { CategoryId, Place, Prefs, Rec } from "./types";
 
@@ -36,6 +37,8 @@ type Group = {
   members: Prefs[];
   pinned: Place[];
   initialPref?: string;
+  /** Learned from members' past adventures and saved places. */
+  taste?: Taste & { likedIds: Set<string>; savedIds: Set<string> };
 };
 
 type Scored = Place & { distanceKm: number; score: number; facts: string[] };
@@ -106,6 +109,15 @@ export async function candidates(g: Group): Promise<{ pool: Scored[]; summary: R
     if (p.wikidata || p.commons) score += 0.6;
     if (p.website) score += 0.3;
     if (p.category === "gems" && !s.interest.gems) score -= 1.5;
+    if (g.taste) {
+      score += 2 * (g.taste.byCategory[p.category] ?? 0);
+      // Past likes boost silently: individual votes stay private, even across adventures.
+      if (g.taste.likedIds.has(p.id)) score += 0.8;
+      if (g.taste.savedIds.has(p.id)) {
+        score += 1;
+        facts.push("saved by someone in your group");
+      }
+    }
     pool.push({ ...p, score, facts });
   }
   pool.sort((a, b) => b.score - a.score);
@@ -178,6 +190,7 @@ async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: 
             plannedFor: g.when.toISOString().slice(0, 16),
             hostIdea: g.initialPref || undefined,
             notes: s.notes,
+            pastTaste: pastTaste(g),
           },
           places: list,
         }),
@@ -186,6 +199,17 @@ async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: 
   });
   if (res.stop_reason === "refusal") return null;
   return res.parsed_output;
+}
+
+function pastTaste(g: Group) {
+  if (!g.taste || g.taste.history < 5) return undefined;
+  const label = (c: string) => CATEGORY_BY_ID[c as CategoryId]?.label ?? c;
+  const h = tasteHighlights(g.taste);
+  return {
+    note: "From this group's past votes and saved places. Lean toward these; stated interests for this outing still come first.",
+    usuallyLikes: h.likes.map(label),
+    usuallyPasses: h.dislikes.map(label),
+  };
 }
 
 /** Build the fixed shortlist of up to 10 real places with a reason each. */
