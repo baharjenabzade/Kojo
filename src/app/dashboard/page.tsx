@@ -27,8 +27,8 @@ const STATUS: Record<string, string> = {
 export default async function Dashboard() {
   const user = await currentUser();
   const city = cityById((await cookies()).get(CITY_COOKIE)?.value);
-  const active = user ? myAdventures(user.id).find((a) => a.status !== "done") : undefined;
-  const view = active ? viewState(active, user) : null;
+  const active = user ? (await myAdventures(user.id)).find((a) => a.status !== "done") : undefined;
+  const view = active ? await viewState(active, user) : null;
   const when = view ? new Date(`${view.date}T${view.time}`) : null;
 
   return (

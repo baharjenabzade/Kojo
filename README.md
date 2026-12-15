@@ -19,13 +19,13 @@ All places come from OpenStreetMap. Opening hours, websites and photos are shown
 ## Tech
 
 - Next.js (App Router), React, TypeScript, Tailwind CSS
-- SQLite through Node's built-in `node:sqlite` (no database setup)
+- SQLite via libSQL: a local file in development, [Turso](https://turso.tech) in production
 - OpenStreetMap data via Overpass and Nominatim, maps with Leaflet, photos from Wikimedia Commons
 - Optional AI ranking and explanations with the Anthropic API; without a key Kojo uses its built-in scorer
 
 ## Getting started
 
-Requires **Node.js 22.5 or newer**.
+Requires **Node.js 20 or newer**.
 
 ```bash
 npm install
@@ -44,6 +44,18 @@ ANTHROPIC_API_KEY=your-key-here
 
 Keep this file private; it is ignored by git.
 
+## Deploy (Vercel + Turso, free plans)
+
+1. Create a Turso database and a token:
+   ```
+   turso db create kojo
+   turso db show kojo --url
+   turso db tokens create kojo
+   ```
+2. Import this repository in Vercel.
+3. Add environment variables in the Vercel project: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, and optionally `ANTHROPIC_API_KEY`.
+4. Deploy. Kojo creates its tables on the first request.
+
 ## Scripts
 
 | Command | What it does |
@@ -55,4 +67,4 @@ Keep this file private; it is ignored by git.
 
 ## Data
 
-The local database is created automatically at `data/kojo.db` and is not committed. Map and place data © OpenStreetMap contributors. Photos via Wikimedia Commons, credited on each place.
+Without Turso settings, the database is created automatically at `data/kojo.db` and is not committed. Map and place data © OpenStreetMap contributors. Photos via Wikimedia Commons, credited on each place.

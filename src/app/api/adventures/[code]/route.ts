@@ -11,13 +11,16 @@ import type { CategoryId, Prefs } from "@/lib/types";
 type Ctx = { params: Promise<{ code: string }> };
 
 async function load(ctx: Ctx) {
-  const adv = byCode((await ctx.params).code);
+  const adv = await byCode((await ctx.params).code);
   if (!adv) throw new Error("We couldn't find an adventure with that code.");
   return adv;
 }
 
 export const GET = (_req: Request, ctx: Ctx) =>
   handle(async () => viewState(await load(ctx), await currentUser()));
+
+// Discovery runs in after() and may call Claude + OpenStreetMap; give it room on serverless.
+export const maxDuration = 60;
 
 const pick = <T extends string>(xs: unknown, allowed: readonly T[]) =>
   Array.isArray(xs) ? (xs.filter((x) => allowed.includes(x as T)) as T[]) : [];
@@ -43,25 +46,25 @@ export const POST = (req: Request, ctx: Ctx) =>
     if (b.action === "join") {
       if (!b.name?.trim() && !(await currentUser())?.name) throw new Error("Pick a nickname so the group knows it's you.");
       const user = await ensureUser(b.name);
-      join(adv, user);
-      return viewState(byCode(adv.code)!, user);
+      await join(adv, user);
+      return viewState((await byCode(adv.code))!, user);
     }
     const user = await currentUser();
-    if (!user || !isMember(adv, user.id)) throw new Error("Join this adventure first.");
+    if (!user || !(await isMember(adv, user.id))) throw new Error("Join this adventure first.");
     switch (b.action) {
-      case "prefs": savePrefs(adv, user, cleanPrefs(b.prefs ?? {}), !!b.done); break;
-      case "start": startDiscovery(adv, user); break;
-      case "vote": vote(adv, user, String(b.placeId), Number(b.value)); break;
-      case "undo": undoVote(adv, user); break;
-      case "close": closeVoting(adv, user); break;
-      case "decide": hostDecide(adv, user, String(b.placeId)); break;
+      case "prefs": await savePrefs(adv, user, cleanPrefs(b.prefs ?? {}), !!b.done); break;
+      case "start": await startDiscovery(adv, user); break;
+      case "vote": await vote(adv, user, String(b.placeId), Number(b.value)); break;
+      case "undo": await undoVote(adv, user); break;
+      case "close": await closeVoting(adv, user); break;
+      case "decide": await hostDecide(adv, user, String(b.placeId)); break;
       case "pin": {
         const place = await getPlace(String(b.placeId));
         if (!place) throw new Error("We couldn't find that place.");
-        pinPlace(adv, user, place);
+        await pinPlace(adv, user, place);
         break;
       }
       default: throw new Error("Unknown action.");
     }
-    return viewState(byCode(adv.code)!, user);
+    return viewState((await byCode(adv.code))!, user);
   });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { db } from "./db";
+import { batch, db } from "./db";
 import { CATEGORIES, categorize } from "./categories";
 import type { CategoryId, Place } from "./types";
 
@@ -14,14 +14,27 @@ const OVERPASS_BUDGET_MS = 18_000;
 
 export const TEHRAN = { name: "Tehran", lat: 35.7006, lng: 51.4013 };
 
-function cacheGet<T>(key: string, maxAgeMs: number): T | undefined {
-  const row = db.prepare("SELECT json, fetched_at FROM place_cache WHERE key = ?").get(key) as
+async function cacheGet<T>(key: string, maxAgeMs: number): Promise<T | undefined> {
+  const row = (await db.prepare("SELECT json, fetched_at FROM place_cache WHERE key = ?").get(key)) as
     | { json: string; fetched_at: number }
     | undefined;
   if (row && Date.now() - row.fetched_at < maxAgeMs) return JSON.parse(row.json) as T;
 }
-function cacheSet(key: string, value: unknown) {
-  db.prepare("INSERT OR REPLACE INTO place_cache (key, json, fetched_at) VALUES (?, ?, ?)").run(key, JSON.stringify(value), Date.now());
+async function cacheSet(key: string, value: unknown) {
+  await cacheSetMany([[key, value]]);
+}
+/** One round trip for many keys (matters on a remote database). */
+async function cacheSetMany(entries: [string, unknown][]) {
+  if (!entries.length) return;
+  const now = Date.now();
+  await batch(entries.map(([k, v]) => db.prepare("INSERT OR REPLACE INTO place_cache (key, json, fetched_at) VALUES (?, ?, ?)").bind(k, JSON.stringify(v), now)));
+}
+async function cacheGetMany<T>(keys: string[], maxAgeMs: number) {
+  const out = new Map<string, T>();
+  if (!keys.length) return out;
+  const rows = (await db.prepare(`SELECT key, json, fetched_at FROM place_cache WHERE key IN (${keys.map(() => "?").join(",")})`).all(...keys)) as { key: string; json: string; fetched_at: number }[];
+  for (const r of rows) if (Date.now() - r.fetched_at < maxAgeMs) out.set(r.key, JSON.parse(r.json) as T);
+  return out;
 }
 
 type OsmElement = {
@@ -111,7 +124,7 @@ export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: n
   const body = cats.flatMap((c) => c.osm.map((f) => `nwr${f}["name"](around:${r},${lat},${lng});`)).join("\n");
   const query = `[out:json][timeout:25];(\n${body}\n);out center tags 600;`;
   const key = "q:" + createHash("sha1").update(query).digest("hex");
-  let places = cacheGet<Place[]>(key, 12 * 3600_000);
+  let places = await cacheGet<Place[]>(key, 12 * 3600_000);
   if (!places) {
     const seen = new Set<string>();
     let els: OsmElement[];
@@ -123,8 +136,7 @@ export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: n
     places = els
       .map(toPlace)
       .filter((p): p is Place => !!p && !seen.has(p.id) && !!seen.add(p.id));
-    cacheSet(key, places);
-    for (const p of places) cacheSet("p:" + p.id, p);
+    await cacheSetMany([[key, places], ...places.map((p): [string, Place] => ["p:" + p.id, p])]);
   }
   const center = { lat: opts.lat, lng: opts.lng };
   return places
@@ -136,13 +148,13 @@ export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: n
 
 export async function getPlace(id: string): Promise<Place | null> {
   if (!/^(node|way|relation)\/\d+$/.test(id)) return null;
-  let place = cacheGet<Place>("p:" + id, 7 * 24 * 3600_000);
+  let place = await cacheGet<Place>("p:" + id, 7 * 24 * 3600_000);
   if (!place) {
     const [type, num] = id.split("/");
     const els = await overpass(`[out:json][timeout:20];${type}(${num});out center tags;`).catch(() => nominatimLookup(type, num));
     place = els[0] ? toPlace(els[0]) ?? undefined : undefined;
     if (!place) return null;
-    cacheSet("p:" + id, place);
+    await cacheSet("p:" + id, place);
   }
   const [withImage] = await attachImages([place]);
   return withImage;
@@ -150,7 +162,8 @@ export async function getPlace(id: string): Promise<Place | null> {
 
 /** Attach real Wikimedia photos where OSM links one. Places without a linked image stay imageless. */
 export async function attachImages<T extends Place>(places: T[]): Promise<T[]> {
-  const pending = places.filter((p) => !p.image && (p.commons || p.wikidata) && cacheGet("img:" + p.id, 30 * 24 * 3600_000) === undefined);
+  const cached = await cacheGetMany<Place["image"] | null>(places.map((p) => "img:" + p.id), 30 * 24 * 3600_000);
+  const pending = places.filter((p) => !p.image && (p.commons || p.wikidata) && !cached.has("img:" + p.id));
   try {
     // 1. Wikidata P18 -> Commons file name
     const needQ = pending.filter((p) => !p.commons && p.wikidata);
@@ -194,15 +207,19 @@ export async function attachImages<T extends Place>(places: T[]): Promise<T[]> {
         if (from) info.set(from, img);
       }
     }
-    for (const p of pending) {
-      const f = fileOf(p);
-      cacheSet("img:" + p.id, (f && info.get(f)) ?? null);
-    }
+    await cacheSetMany(
+      pending.map((p): [string, Place["image"] | null] => {
+        const f = fileOf(p);
+        const img = (f ? info.get(f) : undefined) ?? null;
+        cached.set("img:" + p.id, img);
+        return ["img:" + p.id, img];
+      }),
+    );
   } catch {
     // Photos are optional; a Wikimedia outage must not break discovery.
   }
   return places.map((p) => {
-    const img = cacheGet<Place["image"] | null>("img:" + p.id, 30 * 24 * 3600_000);
+    const img = cached.get("img:" + p.id);
     return img ? { ...p, image: img } : p;
   });
 }
@@ -211,7 +228,7 @@ export type GeoResult = { name: string; lat: number; lng: number };
 
 export async function geocode(q: string): Promise<GeoResult[]> {
   const key = "g:" + q.trim().toLowerCase();
-  const hit = cacheGet<GeoResult[]>(key, 30 * 24 * 3600_000);
+  const hit = await cacheGet<GeoResult[]>(key, 30 * 24 * 3600_000);
   if (hit) return hit;
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=en`,
@@ -220,7 +237,7 @@ export async function geocode(q: string): Promise<GeoResult[]> {
   if (!res.ok) throw new Error("Location search is unavailable right now.");
   const rows = (await res.json()) as { display_name: string; lat: string; lon: string }[];
   const out = rows.map((r) => ({ name: r.display_name.split(",").slice(0, 2).join(","), lat: +r.lat, lng: +r.lon }));
-  cacheSet(key, out);
+  await cacheSet(key, out);
   return out;
 }
 
@@ -278,13 +295,13 @@ async function nominatimArea(cats: CategoryId[], lat: number, lng: number, radiu
   let failures = 0;
   for (const term of cats.flatMap((c) => TERMS[c])) {
     const key = `n:${term}:${box}`;
-    let rows = cacheGet<NomRow[]>(key, 24 * 3600_000);
+    let rows = await cacheGet<NomRow[]>(key, 24 * 3600_000);
     if (!rows) {
       try {
         rows = await nominatim(
           `https://nominatim.openstreetmap.org/search?amenity=${encodeURIComponent(term)}&viewbox=${box}&bounded=1&format=jsonv2&extratags=1&addressdetails=1&limit=40&accept-language=en`,
         );
-        cacheSet(key, rows);
+        await cacheSet(key, rows);
       } catch {
         failures++;
         continue;

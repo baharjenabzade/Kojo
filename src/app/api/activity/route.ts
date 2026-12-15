@@ -5,5 +5,5 @@ import { currentUser } from "@/lib/session";
 export const GET = () =>
   handle(async () => {
     const user = await currentUser();
-    return { events: user ? activityFor(user.id, 40) : [] };
+    return { events: user ? await activityFor(user.id, 40) : [] };
   });

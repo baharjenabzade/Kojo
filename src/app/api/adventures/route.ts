@@ -8,10 +8,10 @@ export const GET = () =>
     const user = await currentUser();
     if (!user) return { adventures: [] };
     return {
-      adventures: myAdventures(user.id).map((a) => ({
+      adventures: await Promise.all((await myAdventures(user.id)).map(async (a) => ({
         code: a.code, name: a.name, city: a.city, date: a.date, time: a.time, status: a.status,
-        members: a.members, isHost: a.host_id === user.id, winner: winnerPlace(a),
-      })),
+        members: a.members, isHost: a.host_id === user.id, winner: await winnerPlace(a),
+      }))),
     };
   });
 
@@ -30,7 +30,7 @@ export const POST = (req: Request) =>
     if (!Number.isInteger(size) || size < 2 || size > 30) errors.groupSize = "Groups are 2 to 30 people.";
     if (Object.keys(errors).length) return Response.json({ errors }, { status: 422 });
     const user = await ensureUser(b.hostName);
-    const code = createAdventure(user, {
+    const code = await createAdventure(user, {
       name: b.name!.trim().slice(0, 60),
       city: (b.city || TEHRAN.name).trim().slice(0, 60),
       lat: Number.isFinite(b.lat) ? b.lat! : TEHRAN.lat,

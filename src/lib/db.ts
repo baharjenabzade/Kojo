@@ -1,71 +1,81 @@
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type InStatement, type InValue, type ResultSet } from "@libsql/client";
 import { mkdirSync } from "node:fs";
-import path from "node:path";
 
-const g = globalThis as unknown as { __kojoDb?: DatabaseSync };
+// Turso in production (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN); a local SQLite file otherwise.
+const url = process.env.TURSO_DATABASE_URL || "file:data/kojo.db";
+if (url.startsWith("file:")) mkdirSync("data", { recursive: true });
+const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 
-function open() {
-  const dir = path.join(process.cwd(), "data");
-  mkdirSync(dir, { recursive: true });
-  const db = new DatabaseSync(path.join(dir, "kojo.db"));
-  db.exec(`
-    PRAGMA foreign_keys = ON;
-    PRAGMA busy_timeout = 4000;
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', hue INTEGER NOT NULL, created_at INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS place_cache (
-      key TEXT PRIMARY KEY, json TEXT NOT NULL, fetched_at INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS saved (
-      user_id TEXT NOT NULL REFERENCES users(id), place_id TEXT NOT NULL, place TEXT NOT NULL,
-      collection TEXT NOT NULL DEFAULT 'Favourites', city TEXT NOT NULL DEFAULT 'Tehran', created_at INTEGER NOT NULL,
-      PRIMARY KEY (user_id, place_id)
-    );
-    CREATE TABLE IF NOT EXISTS adventures (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-      city TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
-      group_size INTEGER NOT NULL, initial_pref TEXT NOT NULL DEFAULT '', host_id TEXT NOT NULL REFERENCES users(id),
-      status TEXT NOT NULL DEFAULT 'lobby', round INTEGER NOT NULL DEFAULT 1, winner TEXT, winner_note TEXT,
-      error TEXT, created_at INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS members (
-      adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
-      prefs TEXT NOT NULL DEFAULT '{}', prefs_done INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL,
-      PRIMARY KEY (adventure_id, user_id)
-    );
-    CREATE TABLE IF NOT EXISTS pins (
-      adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, place_id TEXT NOT NULL, place TEXT NOT NULL,
-      user_id TEXT NOT NULL, PRIMARY KEY (adventure_id, place_id)
-    );
-    CREATE TABLE IF NOT EXISTS recs (
-      adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, round INTEGER NOT NULL, idx INTEGER NOT NULL,
-      place_id TEXT NOT NULL, place TEXT NOT NULL, reason TEXT NOT NULL, distance_km REAL NOT NULL,
-      PRIMARY KEY (adventure_id, round, place_id)
-    );
-    CREATE TABLE IF NOT EXISTS votes (
-      adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, user_id TEXT NOT NULL, round INTEGER NOT NULL,
-      place_id TEXT NOT NULL, value INTEGER NOT NULL, created_at INTEGER NOT NULL,
-      PRIMARY KEY (adventure_id, user_id, round, place_id)
-    );
-    CREATE TABLE IF NOT EXISTS events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
-      user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
-    );
-  `);
-  return db;
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', hue INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS place_cache (
+    key TEXT PRIMARY KEY, json TEXT NOT NULL, fetched_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS saved (
+    user_id TEXT NOT NULL REFERENCES users(id), place_id TEXT NOT NULL, place TEXT NOT NULL,
+    collection TEXT NOT NULL DEFAULT 'Favourites', city TEXT NOT NULL DEFAULT 'Tehran', created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, place_id)
+  );
+  CREATE TABLE IF NOT EXISTS adventures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+    city TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
+    group_size INTEGER NOT NULL, initial_pref TEXT NOT NULL DEFAULT '', host_id TEXT NOT NULL REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'lobby', round INTEGER NOT NULL DEFAULT 1, winner TEXT, winner_note TEXT,
+    error TEXT, created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS members (
+    adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+    prefs TEXT NOT NULL DEFAULT '{}', prefs_done INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL,
+    PRIMARY KEY (adventure_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS pins (
+    adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, place_id TEXT NOT NULL, place TEXT NOT NULL,
+    user_id TEXT NOT NULL, PRIMARY KEY (adventure_id, place_id)
+  );
+  CREATE TABLE IF NOT EXISTS recs (
+    adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, round INTEGER NOT NULL, idx INTEGER NOT NULL,
+    place_id TEXT NOT NULL, place TEXT NOT NULL, reason TEXT NOT NULL, distance_km REAL NOT NULL,
+    PRIMARY KEY (adventure_id, round, place_id)
+  );
+  CREATE TABLE IF NOT EXISTS votes (
+    adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, user_id TEXT NOT NULL, round INTEGER NOT NULL,
+    place_id TEXT NOT NULL, value INTEGER NOT NULL, created_at INTEGER NOT NULL,
+    PRIMARY KEY (adventure_id, user_id, round, place_id)
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
+    user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
+  );
+`;
+
+let schema: Promise<void> | undefined;
+const ready = () => (schema ??= client.executeMultiple(SCHEMA).catch((e) => ((schema = undefined), Promise.reject(e))));
+
+// libSQL rows also carry numeric index keys; copy named columns into plain objects so they serialise cleanly.
+const plain = (rs: ResultSet) => rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])));
+
+async function exec(sql: string, args: InValue[]) {
+  await ready();
+  return client.execute({ sql, args });
 }
 
-export const db = (g.__kojoDb ??= open());
+/** Same shape as before (prepare → get/all/run), but every call is async. */
+export const db = {
+  prepare(sql: string) {
+    return {
+      get: async (...args: InValue[]): Promise<unknown> => plain(await exec(sql, args))[0],
+      all: async (...args: InValue[]): Promise<unknown[]> => plain(await exec(sql, args)),
+      run: (...args: InValue[]) => exec(sql, args),
+      /** A statement for batch(), run later in one transaction. */
+      bind: (...args: InValue[]): InStatement => ({ sql, args }),
+    };
+  },
+};
 
-export function tx<T>(fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const r = fn();
-    db.exec("COMMIT");
-    return r;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+/** Run statements atomically in one write transaction. */
+export async function batch(stmts: InStatement[]) {
+  await ready();
+  await client.batch(stmts, "write");
 }

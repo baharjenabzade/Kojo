@@ -12,7 +12,8 @@ const LABEL: Record<string, string> = { lobby: "Gathering answers", generating: 
 
 export default async function Adventures() {
   const user = await currentUser();
-  const all = user ? myAdventures(user.id) : [];
+  const all = user ? await myAdventures(user.id) : [];
+  const winners = new Map(await Promise.all(all.map(async (a) => [a.code, await winnerPlace(a)] as const)));
   const today = new Date().toISOString().slice(0, 10);
   const groups = [
     { title: "Active", items: all.filter((a) => a.status !== "done") },
@@ -41,7 +42,7 @@ export default async function Adventures() {
               <h2 id={`g-${g.title}`} className="text-[15px] font-bold text-ink-soft">{g.title}</h2>
               <ul className="mt-3 grid gap-3 md:grid-cols-2">
                 {g.items.map((a) => {
-                  const w = winnerPlace(a);
+                  const w = winners.get(a.code);
                   return (
                     <li key={a.code}>
                       <Link href={a.status === "done" ? `/a/${a.code}/results` : `/a/${a.code}`} className="flex items-center gap-4 rounded-[var(--radius-card)] border border-line bg-sheet p-3 transition-shadow hover:shadow-[var(--shadow-soft)]">
