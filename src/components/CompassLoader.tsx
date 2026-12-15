@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useT } from "./Lang";
 
 const LINES = [
   "Exploring your city's possibilities…",
@@ -11,6 +12,7 @@ const LINES = [
 
 /** Small compass whose needle searches, with rotating status lines. */
 export function CompassLoader({ light = false }: { light?: boolean }) {
+  const t = useT();
   const [i, setI] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setI((x) => Math.min(x + 1, LINES.length - 1)), 3200);
@@ -31,7 +33,7 @@ export function CompassLoader({ light = false }: { light?: boolean }) {
         </g>
         <circle cx="50" cy="50" r="3.2" fill={ink} />
       </svg>
-      <p className={`display mt-5 min-h-[2.6em] max-w-xs text-[22px] font-medium leading-snug ${light ? "text-sheet" : "text-pine"}`}>{LINES[i]}</p>
+      <p className={`display mt-5 min-h-[2.6em] max-w-xs text-[22px] font-medium leading-snug ${light ? "text-sheet" : "text-pine"}`}>{t(LINES[i])}</p>
       <style>{`@keyframes kojo-search{0%{transform:rotate(-40deg)}35%{transform:rotate(70deg)}60%{transform:rotate(15deg)}80%{transform:rotate(35deg)}100%{transform:rotate(-40deg)}}`}</style>
     </div>
   );

@@ -1,11 +1,14 @@
-/** Run a handler and turn thrown errors into a 400 with a readable message. */
+import { translate } from "./i18n";
+import { getLang } from "./lang";
+
+/** Run a handler and turn thrown errors into a 400 with a readable message in the reader's language. */
 export async function handle<T>(fn: () => Promise<T> | T) {
   try {
     const out = await fn();
     return out instanceof Response ? out : Response.json(out);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Something went wrong.";
-    return Response.json({ error: message }, { status: 400 });
+    return Response.json({ error: translate(await getLang(), message) }, { status: 400 });
   }
 }
 

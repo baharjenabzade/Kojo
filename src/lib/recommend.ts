@@ -5,6 +5,7 @@ import { CATEGORIES, CATEGORY_BY_ID } from "./categories";
 import { isOpenAt } from "./hours";
 import { tasteHighlights, type Taste } from "./taste";
 import { attachImages, distanceKm, searchPlaces } from "./osm";
+import { fmtNum, translate } from "./i18n";
 import type { CategoryId, Place, Prefs, Rec } from "./types";
 
 export const ATMOSPHERES = [
@@ -141,18 +142,30 @@ export function diversePick<T extends { category: CategoryId; id: string }>(sort
   return out.slice(0, n);
 }
 
+/** Built-in reason, in English and Farsi. Facts are fixed phrases that the dictionary translates. */
 function templateReason(p: Scored, s: ReturnType<typeof groupSummary>) {
   const votes = s.interest[p.category] ?? 0;
-  const parts = [
-    votes ? `${votes} of ${s.size} picked ${CATEGORY_BY_ID[p.category].label.toLowerCase()}` : `a change of pace from the usual`,
+  const label = CATEGORY_BY_ID[p.category].label;
+  const en = [
+    votes ? `${votes} of ${s.size} picked ${label.toLowerCase()}` : "a change of pace from the usual",
     `${p.distanceKm.toFixed(1)} km from your meeting point`,
     ...p.facts.slice(0, 1),
   ];
-  return parts.join(" · ").replace(/^./, (c) => c.toUpperCase()) + ".";
+  const fa = [
+    votes ? translate("fa", "{a} of {b} picked {cat}", { a: votes, b: s.size, cat: translate("fa", label) }) : translate("fa", "a change of pace from the usual"),
+    translate("fa", "{km} km from your meeting point", { km: fmtNum(p.distanceKm, "fa", 1) }),
+    ...p.facts.slice(0, 1).map((f) => translate("fa", f)),
+  ];
+  return { en: en.join(" · ").replace(/^./, (c) => c.toUpperCase()) + ".", fa: fa.join("، ") + "." };
 }
 
+const withTemplate = (place: Scored, s: ReturnType<typeof groupSummary>) => {
+  const r = templateReason(place, s);
+  return { place, reason: r.en, reasonFa: r.fa };
+};
+
 const Picks = z.object({
-  picks: z.array(z.object({ id: z.string(), reason: z.string() })),
+  picks: z.array(z.object({ id: z.string(), reason: z.string(), reason_fa: z.string() })),
 });
 
 async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: Group, forcedIds: string[]) {
@@ -161,6 +174,7 @@ async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: 
   const list = pool.map((p) => ({
     id: p.id,
     name: p.name,
+    nameFa: p.nameLocal,
     kind: p.kind,
     category: CATEGORY_BY_ID[p.category].label,
     km: +p.distanceKm.toFixed(1),
@@ -175,7 +189,8 @@ async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: 
     system:
       "You are Kojo's city exploration agent. You choose places for a group outing from a list of verified OpenStreetMap places. " +
       "Choose only ids from the list. Never add facts that are not in the list (no ratings, prices, hours or claims you cannot see). " +
-      "Each reason is one friendly sentence under 22 words that says why this place fits this group's stated interests, mood or constraints.",
+      "Each reason is one friendly sentence under 22 words that says why this place fits this group's stated interests, mood or constraints. " +
+      "reason_fa says the same thing in natural, warm, everyday Persian (Farsi); keep place names as given.",
     messages: [
       {
         role: "user",
@@ -217,9 +232,9 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
   const { pool, summary } = await candidates(g);
   const forced: Scored[] = g.pinned.map((p) => ({ ...p, distanceKm: distanceKm(g.center, p), score: 99, facts: ["added by the group"] }));
   const shortlistPool = diversePick(pool.filter((p) => !forced.some((f) => f.id === p.id)), 30, forced);
-  if (!shortlistPool.length) throw new Error(`No places matched within ${summary.radiusKm} km. Try a longer distance or fewer constraints.`);
+  if (!shortlistPool.length) throw new Error("No places matched nearby. Try a longer distance or fewer constraints.");
 
-  let chosen: { place: Scored; reason: string }[] | null = null;
+  let chosen: { place: Scored; reason: string; reasonFa: string }[] | null = null;
   let usedAI = false;
   try {
     const ai = await askClaude(shortlistPool, summary, g, forced.map((f) => f.id));
@@ -231,9 +246,9 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
         const place = byId.get(pick.id); // validation: only verified ids from the pool survive
         if (!place || seen.has(pick.id)) continue;
         seen.add(pick.id);
-        chosen.push({ place, reason: pick.reason.trim().slice(0, 200) });
+        chosen.push({ place, reason: pick.reason.trim().slice(0, 200), reasonFa: pick.reason_fa?.trim().slice(0, 240) || templateReason(place, summary).fa });
       }
-      for (const f of forced) if (!seen.has(f.id)) chosen.unshift({ place: f, reason: templateReason(f, summary) });
+      for (const f of forced) if (!seen.has(f.id)) chosen.unshift(withTemplate(f, summary));
       usedAI = chosen.length > 0;
     }
   } catch (e) {
@@ -243,7 +258,7 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
   if (!chosen || chosen.length < target) {
     const have = new Set((chosen ?? []).map((c) => c.place.id));
     const fill = diversePick(shortlistPool.filter((p) => !have.has(p.id)), target - (chosen?.length ?? 0));
-    chosen = [...(chosen ?? []), ...fill.map((p) => ({ place: p, reason: templateReason(p, summary) }))];
+    chosen = [...(chosen ?? []), ...fill.map((p) => withTemplate(p, summary))];
   }
   chosen = chosen.slice(0, 10);
   const withImages = await attachImages(chosen.map((c) => c.place));
@@ -251,7 +266,7 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
     usedAI,
     recs: chosen.map((c, i) => {
       const { score: _s, facts: _f, distanceKm: d, ...place } = withImages[i];
-      return { place, reason: c.reason, distanceKm: +d.toFixed(2) };
+      return { place, reason: c.reason, reasonFa: c.reasonFa, distanceKm: +d.toFixed(2) };
     }),
   };
 }

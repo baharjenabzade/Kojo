@@ -1,6 +1,7 @@
 "use client";
 import { CITIES, CITY_COOKIE, type CityId } from "@/lib/cities";
 import { useRouter } from "next/navigation";
+import { useT } from "./Lang";
 
 export function rememberCity(id: CityId) {
   document.cookie = `${CITY_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
@@ -8,8 +9,9 @@ export function rememberCity(id: CityId) {
 
 /** Segmented city switch. Remembers the choice for the dashboard and new adventures. */
 export function CityPicker({ value, onChange, light = false }: { value: CityId; onChange: (id: CityId) => void; light?: boolean }) {
+  const t = useT();
   return (
-    <div role="radiogroup" aria-label="City" className={`inline-flex rounded-[12px] p-1 ${light ? "bg-pine/55 backdrop-blur-sm" : "border border-line bg-sheet"}`}>
+    <div role="radiogroup" aria-label={t("City")} className={`inline-flex rounded-[12px] p-1 ${light ? "bg-pine/55 backdrop-blur-sm" : "border border-line bg-sheet"}`}>
       {CITIES.map((c) => {
         const on = c.id === value;
         return (
@@ -26,7 +28,7 @@ export function CityPicker({ value, onChange, light = false }: { value: CityId; 
               on ? (light ? "bg-sheet text-pine" : "bg-pine text-sheet") : light ? "text-sheet/85 hover:text-sheet" : "text-ink-soft hover:text-pine"
             }`}
           >
-            {c.name}
+            {t(c.name)}
           </button>
         );
       })}

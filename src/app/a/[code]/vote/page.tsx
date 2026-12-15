@@ -6,6 +6,8 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform, type P
 import { ArrowLeft, Check, ChevronDown, Clock, ExternalLink, Heart, LoaderCircle, MapPin, Sparkles, Undo2, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { PlaceArt } from "@/components/PlaceArt";
+import { useT } from "@/components/Lang";
+import { cuisineLabel, dirOf, fmtKm, kindLabel, placeName } from "@/lib/i18n";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import { useAdventure } from "@/lib/client";
 import type { Rec } from "@/lib/types";
@@ -30,30 +32,34 @@ function Needle({ x }: { x: ReturnType<typeof useMotionValue<number>> }) {
 }
 
 function Card({ rec, onVote, top, open, setOpen }: { rec: Rec; onVote: (v: 1 | -1) => void; top: boolean; open: boolean; setOpen: (o: boolean) => void }) {
+  const t = useT();
   const p = rec.place;
+  const name = placeName(p, t.lang);
+  const kind = kindLabel(p.kind, t.lang);
+  // The deck is laid out left-to-right (swipe right = like); card text follows the reader's language.
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-[26px] bg-sheet shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)]" aria-label={top ? `${p.name}, ${p.kind}` : undefined} aria-hidden={!top}>
+    <article dir={dirOf(t.lang)} className="flex h-full flex-col overflow-hidden rounded-[26px] bg-sheet shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)]" aria-label={top ? `${name}, ${kind}` : undefined} aria-hidden={!top}>
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0"><PlaceArt place={p} className="h-full w-full" priority={top} /></div>
-        <span className="absolute left-3 top-3 rounded-lg bg-sheet/95 px-2.5 py-1 text-[12.5px] font-bold capitalize text-pine">{CATEGORY_BY_ID[p.category].short} · {p.kind}</span>
+        <span className="absolute start-3 top-3 rounded-lg bg-sheet/95 px-2.5 py-1 text-[12.5px] font-bold capitalize text-pine">{t(CATEGORY_BY_ID[p.category].short)} · {kind}</span>
       </div>
       <div className="shrink-0 p-4 sm:p-5">
-        <h2 dir="auto" className="display text-[clamp(1.5rem,4vw,1.9rem)] font-semibold leading-tight text-pine">{p.name}</h2>
-        <p className="meta mt-1 flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="tabular">{rec.distanceKm.toFixed(1)} km</span>{p.address && <span className="truncate">· {p.address}</span>}</p>
+        <h2 dir="auto" className="display text-[clamp(1.5rem,4vw,1.9rem)] font-semibold leading-tight text-pine">{name}</h2>
+        <p className="meta mt-1 flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="tabular">{fmtKm(rec.distanceKm, t.lang)}</span>{p.address && <span dir="auto" className="truncate">· {p.address}</span>}</p>
         <p className="mt-3 flex gap-2 rounded-[14px] bg-sage/60 p-3 text-[14.5px] leading-snug text-ink">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden="true" /> {rec.reason}
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden="true" /> {(t.lang === "fa" && rec.reasonFa) || rec.reason}
         </p>
         {top && (
           <button type="button" className="mt-2 inline-flex min-h-10 items-center gap-1 text-[14px] font-semibold text-forest-deep" aria-expanded={open} onClick={() => setOpen(!open)} onPointerDownCapture={(e) => e.stopPropagation()}>
-            {open ? "Hide details" : "Details"} <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+            {open ? t("Hide details") : t("Details")} <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
         )}
         {top && open && (
           <div className="mt-1 space-y-1.5 text-[14px] text-ink" onPointerDownCapture={(e) => e.stopPropagation()}>
-            {p.description && <p>{p.description}</p>}
-            {p.cuisine && <p className="capitalize">Cuisine: {p.cuisine}</p>}
-            <p className="flex items-start gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{p.openingHours ?? "Hours not listed"}</p>
-            <Link href={`/place/${p.id}`} target="_blank" className="inline-flex items-center gap-1 font-semibold text-forest-deep underline">Full place page <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+            {p.description && <p dir="auto">{p.description}</p>}
+            {p.cuisine && <p className="capitalize">{t("Cuisine: {c}", { c: cuisineLabel(p.cuisine, t.lang) })}</p>}
+            <p className="flex items-start gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span dir="ltr">{p.openingHours ?? t("Hours not listed")}</span></p>
+            <Link href={`/place/${p.id}`} target="_blank" className="inline-flex items-center gap-1 font-semibold text-forest-deep underline">{t("Full place page")} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
           </div>
         )}
       </div>
@@ -62,6 +68,7 @@ function Card({ rec, onVote, top, open, setOpen }: { rec: Rec; onVote: (v: 1 | -
 }
 
 function Deck({ recs, index, onVote, onUndo, busy }: { recs: Rec[]; index: number; onVote: (id: string, v: 1 | -1) => Promise<void>; onUndo: () => void; busy: boolean }) {
+  const t = useT();
   const x = useMotionValue(0);
   const reduce = useReducedMotion();
   const rotate = useTransform(x, [-240, 240], [-10, 10]);
@@ -99,7 +106,7 @@ function Deck({ recs, index, onVote, onUndo, busy }: { recs: Rec[]; index: numbe
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div dir="ltr" className="flex min-h-0 flex-1 flex-col">
       <div className="relative mx-auto min-h-0 w-full max-w-[440px] flex-1">
         {recs[index + 1] && (
           <div className="absolute inset-0 translate-y-3 scale-[0.95] opacity-70">
@@ -121,51 +128,52 @@ function Deck({ recs, index, onVote, onUndo, busy }: { recs: Rec[]; index: numbe
             transition={SPRING}
           >
             <Card rec={rec} onVote={() => {}} top open={open} setOpen={setOpen} />
-            <motion.span style={{ opacity: likeO }} className="pointer-events-none absolute left-5 top-14 rotate-[-10deg] rounded-xl border-[3px] border-forest bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-forest">Like</motion.span>
-            <motion.span style={{ opacity: passO }} className="pointer-events-none absolute right-5 top-14 rotate-[10deg] rounded-xl border-[3px] border-terracotta-deep bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-terracotta-deep">Pass</motion.span>
+            <motion.span style={{ opacity: likeO }} className="pointer-events-none absolute left-5 top-14 rotate-[-10deg] rounded-xl border-[3px] border-forest bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-forest">{t("Like")}</motion.span>
+            <motion.span style={{ opacity: passO }} className="pointer-events-none absolute right-5 top-14 rotate-[10deg] rounded-xl border-[3px] border-terracotta-deep bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-terracotta-deep">{t("Pass")}</motion.span>
           </motion.div>
         )}
       </div>
 
       <div className="mx-auto mt-5 flex w-full max-w-[440px] items-center justify-between">
-        <button className="grid h-16 w-16 place-items-center rounded-full border-2 border-terracotta bg-transparent text-terracotta transition-transform active:scale-95 disabled:opacity-50" onClick={() => commit(-1)} disabled={busy} aria-label="Pass (left arrow)">
+        <button className="grid h-16 w-16 place-items-center rounded-full border-2 border-terracotta bg-transparent text-terracotta transition-transform active:scale-95 disabled:opacity-50" onClick={() => commit(-1)} disabled={busy} aria-label={t("Pass (left arrow)")}>
           <X className="h-7 w-7" strokeWidth={2.4} />
         </button>
         <div className="flex flex-col items-center gap-1.5">
           <Needle x={x} />
-          <button className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-semibold text-sheet/85 hover:text-sheet disabled:opacity-40" onClick={onUndo} disabled={index === 0 || busy} aria-label="Undo last vote (U)">
-            <Undo2 className="h-4 w-4" aria-hidden="true" /> Undo
+          <button className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-semibold text-sheet/85 hover:text-sheet disabled:opacity-40" onClick={onUndo} disabled={index === 0 || busy} aria-label={t("Undo last vote (U)")}>
+            <Undo2 className="h-4 w-4" aria-hidden="true" /> {t("Undo")}
           </button>
         </div>
-        <button className="grid h-16 w-16 place-items-center rounded-full bg-sage text-pine shadow-[var(--shadow-float)] transition-transform active:scale-95 disabled:opacity-50" onClick={() => commit(1)} disabled={busy} aria-label="Like (right arrow)">
+        <button className="grid h-16 w-16 place-items-center rounded-full bg-sage text-pine shadow-[var(--shadow-float)] transition-transform active:scale-95 disabled:opacity-50" onClick={() => commit(1)} disabled={busy} aria-label={t("Like (right arrow)")}>
           <Heart className="h-7 w-7" strokeWidth={2.4} />
         </button>
       </div>
-      <p className="mt-3 hidden text-center text-[12.5px] text-sheet/60 sm:block">Drag the card, or use ← and → keys. U to undo.</p>
+      <p dir={dirOf(t.lang)} className="mt-3 hidden text-center text-[12.5px] text-sheet/60 sm:block">{t("Drag the card, or use ← and → keys. U to undo.")}</p>
     </div>
   );
 }
 
 function TieBreak({ recs, onPick, busy }: { recs: Rec[]; onPick: (id: string) => void; busy: boolean }) {
+  const t = useT();
   const [pick, setPick] = useState<string | null>(null);
   return (
     <div className="mx-auto w-full max-w-xl">
-      <h1 className="display text-[clamp(1.8rem,5vw,2.6rem)] font-semibold leading-tight text-sheet">It's a tie! Pick your favourite.</h1>
-      <p className="mt-1 text-sheet/75">One choice each. Still private.</p>
-      <div className="mt-5 grid gap-3" role="radiogroup" aria-label="Tied places">
+      <h1 className="display text-[clamp(1.8rem,5vw,2.6rem)] font-semibold leading-tight text-sheet">{t("It's a tie! Pick your favourite.")}</h1>
+      <p className="mt-1 text-sheet/75">{t("One choice each. Still private.")}</p>
+      <div className="mt-5 grid gap-3" role="radiogroup" aria-label={t("Tied places")}>
         {recs.map((r) => (
-          <button key={r.place.id} role="radio" aria-checked={pick === r.place.id} onClick={() => setPick(r.place.id)} className={`flex items-center gap-3 rounded-[20px] p-2.5 text-left transition-colors ${pick === r.place.id ? "bg-peach" : "bg-sheet"}`}>
+          <button key={r.place.id} role="radio" aria-checked={pick === r.place.id} onClick={() => setPick(r.place.id)} className={`flex items-center gap-3 rounded-[20px] p-2.5 text-start transition-colors ${pick === r.place.id ? "bg-peach" : "bg-sheet"}`}>
             <PlaceArt place={r.place} className="h-20 w-20 shrink-0 rounded-[14px]" />
             <span className="min-w-0">
-              <span className="display block truncate text-[20px] font-semibold text-pine">{r.place.name}</span>
-              <span className="meta"><span className="capitalize">{r.place.kind}</span> · <span className="tabular">{r.distanceKm.toFixed(1)} km</span></span>
+              <span dir="auto" className="display block truncate text-[20px] font-semibold text-pine">{placeName(r.place, t.lang)}</span>
+              <span className="meta"><span className="capitalize">{kindLabel(r.place.kind, t.lang)}</span> · <span className="tabular">{fmtKm(r.distanceKm, t.lang)}</span></span>
             </span>
-            {pick === r.place.id && <Check className="ml-auto mr-2 h-6 w-6 shrink-0 text-pine" aria-hidden="true" />}
+            {pick === r.place.id && <Check className="ms-auto me-2 h-6 w-6 shrink-0 text-pine" aria-hidden="true" />}
           </button>
         ))}
       </div>
       <button className="btn mt-5 h-13 w-full bg-sage text-[16px] text-pine hover:bg-sheet disabled:bg-pine-2 disabled:text-sheet/60 disabled:opacity-100" disabled={!pick || busy} onClick={() => pick && onPick(pick)}>
-        {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />} Lock in my pick
+        {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />} {t("Lock in my pick")}
       </button>
     </div>
   );
@@ -173,6 +181,7 @@ function TieBreak({ recs, onPick, busy }: { recs: Rec[]; onPick: (id: string) =>
 
 export default function VotePage({ params }: { params: Promise<{ code: string }> }) {
   const code = use(params).code.toUpperCase();
+  const t = useT();
   const { data: d, act } = useAdventure(code, 3000);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -219,30 +228,30 @@ export default function VotePage({ params }: { params: Promise<{ code: string }>
   return (
     <div className="flex min-h-dvh flex-col bg-pine px-4 pb-5 pt-4 text-sheet" style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
       <header className="mx-auto flex w-full max-w-[440px] items-center justify-between">
-        <Link href={`/a/${code}`} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-pine-2" aria-label="Back to the group"><ArrowLeft className="h-5 w-5" /></Link>
+        <Link href={`/a/${code}`} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-pine-2" aria-label={t("Back to the group")}><ArrowLeft className="h-5 w-5 rtl:-scale-x-100" /></Link>
         <Logo href="/" light size={24} />
-        <span className="min-w-11 text-right text-[15px] font-bold tabular" aria-live="polite">
-          {d && d.round === 1 && !finished && recs.length > 0 ? `${index + 1} / ${recs.length}` : ""}
+        <span className="min-w-11 text-end text-[15px] font-bold tabular" aria-live="polite">
+          {d && d.round === 1 && !finished && recs.length > 0 ? t("{a} / {b}", { a: index + 1, b: recs.length }) : ""}
         </span>
       </header>
       {d && d.round === 1 && recs.length > 0 && (
-        <div className="mx-auto mt-3 flex w-full max-w-[440px] gap-1" aria-hidden="true">
+        <div dir="ltr" className="mx-auto mt-3 flex w-full max-w-[440px] gap-1" aria-hidden="true">
           {recs.map((r, i) => <span key={r.place.id} className={`h-1 flex-1 rounded-full ${i < (index === -1 ? recs.length : index) ? "bg-peach" : "bg-pine-2"}`} />)}
         </div>
       )}
 
       <main className="mt-4 flex min-h-0 flex-1 flex-col" style={{ minHeight: 560 }}>
         {!d ? (
-          <div className="grid flex-1 place-items-center"><LoaderCircle className="h-7 w-7 animate-spin" aria-label="Loading" /></div>
+          <div className="grid flex-1 place-items-center"><LoaderCircle className="h-7 w-7 animate-spin" aria-label={t("Loading")} /></div>
         ) : finished ? (
           <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center text-center">
             <span className="grid h-20 w-20 place-items-center rounded-full bg-forest"><Check className="h-10 w-10" aria-hidden="true" /></span>
-            <h1 className="display mt-6 text-[clamp(2.2rem,6vw,3rem)] font-semibold">You're all set!</h1>
-            <p className="mt-2 text-[17px] text-sheet/80">Your votes are in. We're waiting for the rest of the group.</p>
-            <p className="mt-6 text-[15px] font-semibold tabular" aria-live="polite">{doneCount} of {d.members.length} finished</p>
+            <h1 className="display mt-6 text-[clamp(2.2rem,6vw,3rem)] font-semibold">{t("You're all set!")}</h1>
+            <p className="mt-2 text-[17px] text-sheet/80">{t("Your votes are in. We're waiting for the rest of the group.")}</p>
+            <p className="mt-6 text-[15px] font-semibold tabular" aria-live="polite">{t("{a} of {b} finished", { a: doneCount, b: d.members.length })}</p>
             <div className="mt-2 h-2 w-64 overflow-hidden rounded-full bg-pine-2"><div className="h-full rounded-full bg-peach transition-[width] duration-500" style={{ width: `${(doneCount / d.members.length) * 100}%` }} /></div>
-            {d.round === 1 && <button className="btn mt-6 text-sheet/85 hover:bg-pine-2" onClick={undo} disabled={busy}><Undo2 className="h-4 w-4" aria-hidden="true" /> Change my last vote</button>}
-            <Link href={`/a/${code}`} className="btn mt-2 border border-sheet/30 text-sheet hover:bg-sheet/10">Back to the group</Link>
+            {d.round === 1 && <button className="btn mt-6 text-sheet/85 hover:bg-pine-2" onClick={undo} disabled={busy}><Undo2 className="h-4 w-4" aria-hidden="true" /> {t("Change my last vote")}</button>}
+            <Link href={`/a/${code}`} className="btn mt-2 border border-sheet/30 text-sheet hover:bg-sheet/10">{t("Back to the group")}</Link>
           </div>
         ) : d.round === 2 ? (
           <TieBreak recs={recs} busy={busy} onPick={(id) => vote(id, 1)} />

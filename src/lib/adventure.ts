@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { after } from "next/server";
 import { batch, db } from "./db";
+import { eventJson as ev, parseReason, reasonJson } from "./i18n";
 import { recommend } from "./recommend";
 import { tasteFrom, type TasteRow } from "./taste";
 import { tally } from "./tally";
@@ -41,7 +42,10 @@ export async function logEvent(advId: number, userId: string | null, kind: strin
   await batch([eventStmt(advId, userId, kind, text)]);
 }
 
-const nameOf = (u: { name: string }) => u.name || "Someone";
+// Empty names render as "Someone" in the reader's language.
+const nameOf = (u: { name: string }) => u.name;
+/** Place names for events: English (or OSM) name plus the Persian one for Farsi readers. */
+const placeVars = (p: Place, key = "place") => ({ [key]: p.name, [key + "Fa"]: p.nameLocal || p.name });
 
 export async function createAdventure(host: User, f: { name: string; city: string; lat: number; lng: number; date: string; time: string; groupSize: number; initialPref: string }) {
   let code = newCode();
@@ -53,7 +57,7 @@ export async function createAdventure(host: User, f: { name: string; city: strin
       "INSERT INTO adventures (code, name, city, lat, lng, date, time, group_size, initial_pref, host_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(code, f.name, f.city, f.lat, f.lng, f.date, f.time, f.groupSize, f.initialPref, host.id, now),
     db.prepare(`INSERT INTO members (adventure_id, user_id, joined_at) VALUES (${id}, ?, ?)`).bind(code, host.id, now),
-    db.prepare(`INSERT INTO events (adventure_id, user_id, kind, text, created_at) VALUES (${id}, ?, 'created', ?, ?)`).bind(code, host.id, `${nameOf(host)} started “${f.name}”`, now),
+    db.prepare(`INSERT INTO events (adventure_id, user_id, kind, text, created_at) VALUES (${id}, ?, 'created', ?, ?)`).bind(code, host.id, ev("{name} started “{title}”", { name: nameOf(host), title: f.name }), now),
   ]);
   return code;
 }
@@ -67,19 +71,19 @@ export async function join(adv: AdventureRow, user: User) {
   if (await isMember(adv, user.id)) return;
   await batch([
     db.prepare("INSERT OR IGNORE INTO members (adventure_id, user_id, joined_at) VALUES (?, ?, ?)").bind(adv.id, user.id, Date.now()),
-    eventStmt(adv.id, user.id, "joined", `${nameOf(user)} joined the group`),
+    eventStmt(adv.id, user.id, "joined", ev("{name} joined the group", { name: nameOf(user) })),
   ]);
 }
 
 export async function savePrefs(adv: AdventureRow, user: User, prefs: Prefs, done: boolean) {
   const wasDone = ((await db.prepare("SELECT prefs_done FROM members WHERE adventure_id = ? AND user_id = ?").get(adv.id, user.id)) as { prefs_done: number } | undefined)?.prefs_done;
   await db.prepare("UPDATE members SET prefs = ?, prefs_done = MAX(prefs_done, ?) WHERE adventure_id = ? AND user_id = ?").run(JSON.stringify(prefs), done ? 1 : 0, adv.id, user.id);
-  if (done && !wasDone) await logEvent(adv.id, user.id, "prefs", `${nameOf(user)} shared their preferences`);
+  if (done && !wasDone) await logEvent(adv.id, user.id, "prefs", ev("{name} shared their preferences", { name: nameOf(user) }));
 }
 
 async function recsFor(advId: number, round: number): Promise<Rec[]> {
   return ((await db.prepare("SELECT place, reason, distance_km FROM recs WHERE adventure_id = ? AND round = ? ORDER BY idx").all(advId, round)) as { place: string; reason: string; distance_km: number }[]).map(
-    (r) => ({ place: JSON.parse(r.place) as Place, reason: r.reason, distanceKm: r.distance_km }),
+    (r) => ({ place: JSON.parse(r.place) as Place, ...parseReason(r.reason), distanceKm: r.distance_km }),
   );
 }
 
@@ -92,7 +96,7 @@ export async function startDiscovery(adv: AdventureRow, user: User) {
     db.prepare("DELETE FROM recs WHERE adventure_id = ?").bind(adv.id),
     db.prepare("DELETE FROM votes WHERE adventure_id = ?").bind(adv.id),
     db.prepare("UPDATE adventures SET status = 'generating', round = 1, winner = NULL, winner_note = NULL, error = NULL WHERE id = ?").bind(adv.id),
-    eventStmt(adv.id, user.id, "discovery", "Kojo is exploring the city for your group"),
+    eventStmt(adv.id, user.id, "discovery", ev("Kojo is exploring the city for your group")),
   ]);
   const pinned = ((await db.prepare("SELECT place FROM pins WHERE adventure_id = ?").all(adv.id)) as { place: string }[]).map((r) => JSON.parse(r.place) as Place);
   const taste = await groupTaste(adv.id, ready.map((r) => r.user_id));
@@ -110,16 +114,16 @@ export async function startDiscovery(adv: AdventureRow, user: User) {
       });
       await batch([
         ...recs.map((r, i) =>
-          db.prepare("INSERT INTO recs (adventure_id, round, idx, place_id, place, reason, distance_km) VALUES (?, 1, ?, ?, ?, ?, ?)").bind(adv.id, i, r.place.id, JSON.stringify(r.place), r.reason, r.distanceKm),
+          db.prepare("INSERT INTO recs (adventure_id, round, idx, place_id, place, reason, distance_km) VALUES (?, 1, ?, ?, ?, ?, ?)").bind(adv.id, i, r.place.id, JSON.stringify(r.place), reasonJson(r.reason, r.reasonFa), r.distanceKm),
         ),
         db.prepare("UPDATE adventures SET status = 'voting' WHERE id = ?").bind(adv.id),
-        eventStmt(adv.id, null, "shortlist", `Your shortlist of ${recs.length} places is ready${usedAI ? "" : " (ranked without AI)"}. Time to vote.`),
+        eventStmt(adv.id, null, "shortlist", ev(usedAI ? "Your shortlist of {n} places is ready. Time to vote." : "Your shortlist of {n} places is ready (ranked without AI). Time to vote.", { n: recs.length })),
       ]);
     } catch (e) {
       const msg = (e as Error).message;
       await batch([
         db.prepare("UPDATE adventures SET status = 'lobby', error = ? WHERE id = ?").bind(msg.slice(0, 300), adv.id),
-        eventStmt(adv.id, null, "error", "Discovery hit a snag: " + msg.slice(0, 120)),
+        eventStmt(adv.id, null, "error", ev("Discovery hit a snag: {msg}", { msg: msg.slice(0, 120) })),
       ]);
     }
   });
@@ -168,7 +172,7 @@ export async function vote(adv: AdventureRow, user: User, placeId: string, value
   const done = await finishedVoters(adv);
   if (done.has(user.id)) {
     const already = await db.prepare("SELECT 1 FROM events WHERE adventure_id = ? AND user_id = ? AND kind = ?").get(adv.id, user.id, `voted${adv.round}`);
-    if (!already) await logEvent(adv.id, user.id, `voted${adv.round}`, `${nameOf(user)} finished ${adv.round === 2 ? "the tie-breaker" : "voting"}`);
+    if (!already) await logEvent(adv.id, user.id, `voted${adv.round}`, ev(adv.round === 2 ? "{name} finished the tie-breaker" : "{name} finished voting", { name: nameOf(user) }));
   }
   if ((await memberIds(adv.id)).every((id) => done.has(id))) await resolveRound(adv);
 }
@@ -187,16 +191,16 @@ export async function resolveRound(adv: AdventureRow) {
   const recs = await recsFor(adv.id, adv.round);
   const votes = (await db.prepare("SELECT place_id placeId, value FROM votes WHERE adventure_id = ? AND round = ?").all(adv.id, adv.round)) as { placeId: string; value: number }[];
   const t = tally(recs.map((r) => r.place.id), votes);
-  const nameById = new Map(recs.map((r) => [r.place.id, r.place.name]));
+  const byId = new Map(recs.map((r) => [r.place.id, r.place]));
   if (t.kind === "winner") {
     await batch([
       db.prepare("UPDATE adventures SET status = 'done', winner = ?, winner_note = ? WHERE id = ?").bind(t.winner, adv.round === 2 ? "Won the tie-breaker" : null, adv.id),
-      eventStmt(adv.id, null, "winner", `The group picked ${nameById.get(t.winner)}`),
+      eventStmt(adv.id, null, "winner", ev("The group picked {place}", placeVars(byId.get(t.winner)!))),
     ]);
   } else if (t.kind === "none") {
     await batch([
       db.prepare("UPDATE adventures SET status = 'done', winner = NULL, winner_note = 'no-likes' WHERE id = ?").bind(adv.id),
-      eventStmt(adv.id, null, "winner", "Nobody liked this shortlist yet. The host can explore again."),
+      eventStmt(adv.id, null, "winner", ev("Nobody liked this shortlist yet. The host can explore again.")),
     ]);
   } else if (adv.round === 1) {
     // OR IGNORE: two last votes landing together may both resolve the round.
@@ -204,12 +208,15 @@ export async function resolveRound(adv: AdventureRow) {
     await batch([
       ...t.tied.map((id) => db.prepare(copy).bind(adv.id, id)),
       db.prepare("UPDATE adventures SET status = 'tiebreak', round = 2 WHERE id = ?").bind(adv.id),
-      eventStmt(adv.id, null, "tie", `It's a tie between ${t.tied.map((id) => nameById.get(id)).join(" and ")}. One quick tie-breaker!`),
+      eventStmt(adv.id, null, "tie", ev("It's a tie between {places}. One quick tie-breaker!", {
+        places: t.tied.map((id) => byId.get(id)!.name).join(" and "),
+        placesFa: t.tied.map((id) => byId.get(id)!.nameLocal || byId.get(id)!.name).join(" و "),
+      })),
     ]);
   } else {
     await batch([
       db.prepare("UPDATE adventures SET winner_note = 'awaiting-host' WHERE id = ?").bind(adv.id),
-      eventStmt(adv.id, null, "tie", "Still tied. The host makes the final call."),
+      eventStmt(adv.id, null, "tie", ev("Still tied. The host makes the final call.")),
     ]);
   }
 }
@@ -218,7 +225,7 @@ export async function closeVoting(adv: AdventureRow, user: User) {
   if (adv.host_id !== user.id) throw new Error("Only the host can close voting.");
   if (adv.status !== "voting" && adv.status !== "tiebreak") throw new Error("Voting is not open.");
   if (!(await finishedVoters(adv)).size) throw new Error("Nobody has finished voting yet.");
-  await logEvent(adv.id, user.id, "closed", `${nameOf(user)} closed voting`);
+  await logEvent(adv.id, user.id, "closed", ev("{name} closed voting", { name: nameOf(user) }));
   await resolveRound(adv);
 }
 
@@ -229,7 +236,7 @@ export async function hostDecide(adv: AdventureRow, user: User, placeId: string)
   if (!rec) throw new Error("Pick one of the tied places.");
   await batch([
     db.prepare("UPDATE adventures SET status = 'done', winner = ?, winner_note = 'Host’s call after a tied tie-breaker' WHERE id = ?").bind(placeId, adv.id),
-    eventStmt(adv.id, user.id, "winner", `${nameOf(user)} broke the tie: ${rec.place.name}`),
+    eventStmt(adv.id, user.id, "winner", ev("{name} broke the tie: {place}", { name: nameOf(user), ...placeVars(rec.place) })),
   ]);
 }
 
@@ -238,7 +245,7 @@ export async function pinPlace(adv: AdventureRow, user: User, place: Place) {
   if (adv.status !== "lobby") throw new Error("The shortlist is already fixed for this adventure.");
   await batch([
     db.prepare("INSERT OR IGNORE INTO pins (adventure_id, place_id, place, user_id) VALUES (?, ?, ?, ?)").bind(adv.id, place.id, JSON.stringify(place), user.id),
-    eventStmt(adv.id, user.id, "pin", `${nameOf(user)} added ${place.name} to the shortlist`),
+    eventStmt(adv.id, user.id, "pin", ev("{name} added {place} to the shortlist", { name: nameOf(user), ...placeVars(place) })),
   ]);
 }
 

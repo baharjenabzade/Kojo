@@ -1,11 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdventureView } from "./adventure";
+import { fmtNum, localeOf, translate, type Lang } from "./i18n";
+
+const docLang = (): Lang => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "fa");
 
 export async function api<T>(url: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
   const res = await fetch(url, { method, body: body ? JSON.stringify(body) : undefined, headers: body ? { "Content-Type": "application/json" } : undefined });
-  const json = await res.json().catch(() => ({ error: "The server sent an unreadable answer." }));
-  if (!res.ok) throw Object.assign(new Error(json.error || "Something went wrong."), { data: json });
+  const json = await res.json().catch(() => ({ error: translate(docLang(), "The server sent an unreadable answer.") }));
+  if (!res.ok) throw Object.assign(new Error(json.error || translate(docLang(), "Something went wrong.")), { data: json });
   return json as T;
 }
 
@@ -42,17 +45,18 @@ export function useAdventure(code: string, intervalMs = 2500) {
   return { data, error, refresh, act };
 }
 
-export function timeAgo(ts: number) {
+export function timeAgo(ts: number, lang: Lang) {
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 45) return "just now";
+  if (s < 45) return translate(lang, "just now");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return translate(lang, "{n} min ago", { n: fmtNum(m, lang) });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return new Date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (h < 24) return translate(lang, "{n} h ago", { n: fmtNum(h, lang) });
+  return new Date(ts).toLocaleDateString(localeOf(lang), { day: "numeric", month: "short" });
 }
 
-export function formatWhen(date: string, time: string) {
+/** "Fri 19 Dec · 18:00"; Farsi readers get the Solar Hijri calendar and Persian digits. */
+export function formatWhen(date: string, time: string, lang: Lang) {
   const d = new Date(`${date}T${time}`);
-  return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString(localeOf(lang), { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString(localeOf(lang), { hour: "numeric", minute: "2-digit" })}`;
 }

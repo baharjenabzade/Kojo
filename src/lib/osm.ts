@@ -226,17 +226,17 @@ export async function attachImages<T extends Place>(places: T[]): Promise<T[]> {
 
 export type GeoResult = { name: string; lat: number; lng: number };
 
-export async function geocode(q: string): Promise<GeoResult[]> {
-  const key = "g:" + q.trim().toLowerCase();
+export async function geocode(q: string, lang: "fa" | "en" = "en"): Promise<GeoResult[]> {
+  const key = `g:${lang}:` + q.trim().toLowerCase();
   const hit = await cacheGet<GeoResult[]>(key, 30 * 24 * 3600_000);
   if (hit) return hit;
   const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=en`,
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=${lang}`,
     { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10_000) },
   );
   if (!res.ok) throw new Error("Location search is unavailable right now.");
   const rows = (await res.json()) as { display_name: string; lat: string; lon: string }[];
-  const out = rows.map((r) => ({ name: r.display_name.split(",").slice(0, 2).join(","), lat: +r.lat, lng: +r.lon }));
+  const out = rows.map((r) => ({ name: r.display_name.split(/[,،]/).slice(0, 2).join(lang === "fa" ? "،" : ","), lat: +r.lat, lng: +r.lon }));
   await cacheSet(key, out);
   return out;
 }

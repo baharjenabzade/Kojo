@@ -16,8 +16,8 @@
   --color-ink-soft: #56625c;
   --color-line: #e5dbc8;
 
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), var(--font-vazir), ui-serif, Georgia, serif;
+  --font-sans: var(--font-manrope), var(--font-vazir), ui-sans-serif, system-ui, sans-serif;
 
   --radius-sheet: 28px;
   --radius-panel: 22px;
@@ -151,8 +151,18 @@
   }
 }
 
-/* Leaflet sits inside our rounded panels. */
+/* Farsi: Persian script must not be tracked apart, and needs taller lines than Fraunces. */
+html[dir="rtl"] .display {
+  letter-spacing: 0;
+  line-height: 1.35 !important;
+}
+html[dir="rtl"] .step-line {
+  transform-origin: right;
+}
+
+/* Leaflet sits inside our rounded panels. Maps stay left-to-right in both languages. */
 .leaflet-container {
+  direction: ltr;
   font-family: var(--font-sans);
   background: var(--color-sand);
 }

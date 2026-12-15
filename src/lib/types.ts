@@ -44,6 +44,7 @@ export type Prefs = {
 export type Rec = {
   place: Place;
   reason: string;
+  reasonFa?: string;
   distanceKm: number;
 };
 

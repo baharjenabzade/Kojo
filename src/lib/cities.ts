@@ -1,4 +1,4 @@
-/** Cities Kojo covers. Places come live from OpenStreetMap around each centre. */
+/** Cities Kojo covers. Places come live from OpenStreetMap around each centre. Names are translated through the dictionary. */
 export const CITIES = [
   { id: "tehran", name: "Tehran", lat: 35.7006, lng: 51.4013, example: "Tajrish" },
   { id: "shiraz", name: "Shiraz", lat: 29.6167, lng: 52.5428, example: "Zand Boulevard" },

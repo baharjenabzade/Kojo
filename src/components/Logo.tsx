@@ -1,4 +1,6 @@
+"use client";
 import Link from "next/link";
+import { useT } from "./Lang";
 
 /** Compass rose with a four-point star; the north point is the "you are here" needle. */
 export function Mark({ size = 30, light = false }: { size?: number; light?: boolean }) {
@@ -14,12 +16,14 @@ export function Mark({ size = 30, light = false }: { size?: number; light?: bool
   );
 }
 
+/** "kojo" in English, «کجو» in Farsi: Shirazi for "where?". */
 export function Logo({ href = "/", light = false, size = 30 }: { href?: string; light?: boolean; size?: number }) {
+  const t = useT();
   return (
-    <Link href={href} className={`inline-flex items-center gap-2 rounded-xl ${light ? "text-sheet" : "text-pine"}`} aria-label="kojo home">
+    <Link href={href} className={`inline-flex items-center gap-2 rounded-xl ${light ? "text-sheet" : "text-pine"}`} aria-label={t("kojo home")}>
       <Mark size={size} light={light} />
-      <span className="display text-[26px] font-semibold leading-none tracking-[-0.03em]" style={{ fontVariationSettings: '"SOFT" 100, "opsz" 72' }}>
-        kojo
+      <span className="display text-[26px] font-semibold leading-none tracking-[-0.03em]" style={{ fontVariationSettings: '"SOFT" 100, "opsz" 72', lineHeight: 1 }}>
+        {t("kojo")}
       </span>
     </Link>
   );

@@ -3,7 +3,9 @@ import { useEffect, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import L from "leaflet";
 import { CategoryIcon } from "./CategoryIcon";
+import { useT } from "./Lang";
 import type { Place } from "@/lib/types";
+import { placeName } from "@/lib/i18n";
 
 type Props = {
   center: { lat: number; lng: number };
@@ -34,6 +36,7 @@ function icon(p: Place, active: boolean) {
 
 /** OpenStreetMap tiles with Kojo's category markers. */
 export default function MapView({ center, places, selected, onSelect, radiusKm, zoom = 14, interactive = true, onMoveEnd }: Props) {
+  const t = useT();
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -75,16 +78,16 @@ export default function MapView({ center, places, selected, onSelect, radiusKm, 
     if (!g) return;
     g.clearLayers();
     for (const p of places) {
-      const mk = L.marker([p.lat, p.lng], { icon: icon(p, p.id === selected), title: p.name, keyboard: true, zIndexOffset: p.id === selected ? 1000 : 0 });
+      const mk = L.marker([p.lat, p.lng], { icon: icon(p, p.id === selected), title: placeName(p, t.lang), keyboard: true, zIndexOffset: p.id === selected ? 1000 : 0 });
       mk.on("click", () => onSelect?.(p.id));
       mk.addTo(g);
     }
-  }, [places, selected, onSelect]);
+  }, [places, selected, onSelect, t.lang]);
 
   useEffect(() => {
     const p = places.find((x) => x.id === selected);
     if (p && map.current && !map.current.getBounds().pad(-0.15).contains([p.lat, p.lng])) map.current.panTo([p.lat, p.lng]);
   }, [selected, places]);
 
-  return <div ref={el} className="h-full w-full" role="application" aria-label="Map of places" />;
+  return <div ref={el} className="h-full w-full" role="application" aria-label={t("Map of places")} />;
 }

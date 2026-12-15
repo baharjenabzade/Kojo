@@ -3,8 +3,11 @@ import { Suspense } from "react";
 import { CITY_COOKIE } from "@/lib/cities";
 import { AppShell } from "@/components/Nav";
 import { Explorer } from "./Explorer";
+import { getT } from "@/lib/lang";
 
-export const metadata = { title: "Explore" };
+export async function generateMetadata() {
+  return { title: (await getT())("Explore") };
+}
 
 export default async function ExplorePage() {
   const city = (await cookies()).get(CITY_COOKIE)?.value ?? "";
