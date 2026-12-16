@@ -6,16 +6,18 @@ import { Bell, Bookmark, Compass, LayoutDashboard, Map, Search } from "lucide-re
 import { Logo } from "./Logo";
 import { Avatar } from "./Avatar";
 import { LangToggle, useT } from "./Lang";
+import MeniscusTabBar from "./ui/meniscus-liquid-tab-bar";
 
+// `also` lists the deeper pages that belong to a tab: a place opens from Explore, a group from Adventures.
 const LINKS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/explore", label: "Explore", icon: Map },
-  { href: "/adventures", label: "Adventures", icon: Compass },
-  { href: "/saved", label: "Saved", icon: Bookmark },
-  { href: "/activity", label: "Activity", icon: Bell },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, accent: "#f2653f", also: [] },
+  { href: "/explore", label: "Explore", icon: Map, accent: "#f2653f", also: ["/place"] },
+  { href: "/adventures", label: "Adventures", icon: Compass, accent: "#f2653f", also: ["/a", "/join"] },
+  { href: "/saved", label: "Saved", icon: Bookmark, accent: "#f2653f", also: [] },
+  { href: "/activity", label: "Activity", icon: Bell, accent: "#f2653f", also: [] },
 ];
 
-type Me = { id: string; name: string; hue: number } | null;
+type Me = { id: string; name: string; hue: number; email?: string | null } | null;
 
 function ProfileMenu({ me, onSaved }: { me: Me; onSaved: (m: Me) => void }) {
   const t = useT();
@@ -60,8 +62,29 @@ function ProfileMenu({ me, onSaved }: { me: Me; onSaved: (m: Me) => void }) {
           <label htmlFor="nick" className="label">{t("Your nickname")}</label>
           <input id="nick" className="field" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. Sara")} aria-invalid={!!err} aria-describedby={err ? "nick-err" : undefined} />
           {err && <p id="nick-err" role="alert" className="mt-1 text-[13px] text-terracotta-deep">{err}</p>}
-          <p className="meta mt-2">{t("Kojo keeps you signed in on this device. No password needed.")}</p>
           <button className="btn btn-primary mt-3 w-full">{t("Save")}</button>
+          <div className="mt-4 border-t border-line pt-3">
+            {me?.email ? (
+              <>
+                <p className="meta">{t("Signed in as")} <bdi className="font-semibold text-pine">{me.email}</bdi></p>
+                <button
+                  type="button"
+                  className="btn btn-ghost mt-2 w-full"
+                  onClick={async () => { await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "signout" }) }); location.assign("/"); }}
+                >
+                  {t("Sign out")}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="meta">{t("You're a guest on this device. Make an account to keep your groups and taste everywhere.")}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Link href="/login" className="btn btn-ghost" onClick={() => setOpen(false)}>{t("Sign in")}</Link>
+                  <Link href="/login?mode=signup" className="btn btn-pine" onClick={() => setOpen(false)}>{t("Create account")}</Link>
+                </div>
+              </>
+            )}
+          </div>
         </form>
       )}
     </div>
@@ -82,27 +105,20 @@ export function Nav() {
       setUnread((j.events ?? []).filter((e: { created_at: number }) => e.created_at > seen).length);
     });
   }, [path]);
-  const active = (href: string) => path === href || path.startsWith(href + "/");
+  const under = (href: string) => path === href || path.startsWith(href + "/");
+  const pathIdx = Math.max(0, LINKS.findIndex((l) => [l.href, ...l.also].some(under)));
+  // Local index so the bead moves on tap, before the next page has loaded.
+  const [idx, setIdx] = useState(pathIdx);
+  const tabs = t.lang === "fa" ? [...LINKS].reverse() : LINKS;
+  useEffect(() => setIdx(pathIdx), [pathIdx]);
+  useEffect(() => LINKS.forEach((l) => router.prefetch(l.href)), [router]);
   return (
     <>
       <header className="mx-auto flex max-w-[1360px] items-center gap-3 px-4 pt-4 sm:px-6">
         <div className="flex h-14 items-center rounded-[18px] bg-sheet px-4 shadow-[var(--shadow-soft)]">
           <Logo href="/" />
         </div>
-        <nav aria-label={t("Main")} className="hidden h-14 flex-1 items-center justify-center gap-1 rounded-[18px] bg-sheet px-2 shadow-[var(--shadow-soft)] md:flex">
-          {LINKS.map(({ href, label, icon: I }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active(href) ? "page" : undefined}
-              className={`flex h-10 items-center gap-2 rounded-xl px-3.5 text-[14.5px] font-semibold transition-colors ${active(href) ? "bg-sage text-pine" : "text-ink-soft hover:bg-sand/60 hover:text-pine"}`}
-            >
-              <I className={`h-4 w-4 ${active(href) ? "text-forest" : ""}`} aria-hidden="true" />
-              {t(label)}
-            </Link>
-          ))}
-        </nav>
-        <div className="ms-auto flex h-14 items-center gap-1 rounded-[18px] bg-sheet ps-2 pe-1.5 shadow-[var(--shadow-soft)] md:ms-0">
+        <div className="ms-auto flex h-14 items-center gap-1 rounded-[18px] bg-sheet ps-2 pe-1.5 shadow-[var(--shadow-soft)]">
           <form
             role="search"
             className="hidden items-center lg:flex"
@@ -128,13 +144,21 @@ export function Nav() {
           <ProfileMenu me={me} onSaved={setMe} />
         </div>
       </header>
-      <nav aria-label={t("Main")} className="fixed inset-x-3 bottom-3 z-[1000] grid grid-cols-5 rounded-[20px] bg-pine p-1.5 shadow-[var(--shadow-float)] md:hidden" style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))" }}>
-        {LINKS.map(({ href, label, icon: I }) => (
-          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={`flex flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-[11px] font-semibold ${active(href) ? "bg-pine-2 text-sheet" : "text-sheet/70"}`}>
-            <I className={`h-5 w-5 ${active(href) ? "text-peach" : ""}`} aria-hidden="true" />
-            {t(label)}
-          </Link>
-        ))}
+      {/* One liquid tab bar at the bottom on every screen size; the bead rises above its top edge. */}
+      {/* The bar's geometry only works left to right, so it always lays out LTR; Farsi gets the tabs in reverse so Home still sits on the right. */}
+      <nav dir="ltr" aria-label={t("Main")} className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center px-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+        <MeniscusTabBar
+          className="pointer-events-auto"
+          ariaLabel={t("Main")}
+          height={70}
+          value={tabs.indexOf(LINKS[idx])}
+          onChange={(i) => {
+            const link = tabs[i];
+            setIdx(LINKS.indexOf(link));
+            if (link.href !== path) router.push(link.href);
+          }}
+          items={tabs.map(({ label, icon: I, accent }) => ({ label: t(label), accent, icon: <I width={24} height={24} strokeWidth={1.8} /> }))}
+        />
       </nav>
     </>
   );
@@ -147,7 +171,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-[2000] focus:rounded-lg focus:bg-sheet focus:px-3 focus:py-2">{t("Skip to content")}</a>
       <Nav />
-      <main id="main" className={`mx-auto px-3 pb-28 pt-4 sm:px-6 md:pb-10 ${wide ? "max-w-[1360px]" : "max-w-[1180px]"}`}>{children}</main>
+      <main id="main" className={`mx-auto px-3 pb-32 pt-4 sm:px-6 ${wide ? "max-w-[1360px]" : "max-w-[1180px]"}`}>{children}</main>
     </>
   );
 }

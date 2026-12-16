@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowUp, Map } from "lucide-react";
+import { Map, Send } from "lucide-react";
 import { useT } from "./Lang";
 
 const QUICK = [
@@ -21,9 +21,12 @@ export function Assistant({ name }: { name?: string }) {
   const start = () => router.push(`/adventures/new${pref ? `?pref=${encodeURIComponent(pref)}` : ""}`);
   return (
     <section aria-labelledby="assist-h" className="panel relative flex h-full flex-col overflow-hidden p-5 sm:p-7">
-      <svg className="pointer-events-none absolute -end-10 -top-10 h-56 w-56 text-forest" viewBox="0 0 100 100" aria-hidden="true">
-        {[14, 24, 34, 44].map((r) => <circle key={r} cx="60" cy="40" r={r} fill="none" stroke="currentColor" strokeOpacity="0.13" />)}
-        <path d="M60 14 63 37 86 40 63 43 60 66 57 43 34 40 57 37Z" fill="#d8896c" fillOpacity="0.55" />
+      {/* Leaf sprig in the corner, like the greeting card in the dashboard reference: coral and slate leaves on one stem. */}
+      <svg className="pointer-events-none absolute -end-2 -top-2 h-40 w-40 rtl:-scale-x-100" viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M118 4Q80 40 52 92" fill="none" stroke="#6c8a94" strokeOpacity="0.5" strokeWidth="1.6" strokeLinecap="round" />
+        {([[103, 19, 165, "#f2653f"], [89, 35, 80, "#6c8a94"], [76, 53, 170, "#f2653f"], [64, 72, 88, "#6c8a94"], [52, 92, 125, "#f2653f"]] as const).map(([x, y, a, c]) => (
+          <path key={x} d="M0 0C7-7 19-7 26 0 19 7 7 7 0 0Z" fill={c} fillOpacity="0.5" transform={`translate(${x} ${y}) rotate(${a})`} />
+        ))}
       </svg>
       <h2 id="assist-h" className="display relative text-[clamp(1.9rem,3.2vw,2.6rem)] font-semibold leading-[1.05] text-pine">
         {name ? t("Hey {name}!", { name }) : t("Hey!")}<br />{t("Ready to explore?")}
@@ -37,10 +40,10 @@ export function Assistant({ name }: { name?: string }) {
         }}
       >
         <label htmlFor="want" className="sr-only">{t("What do you want to do?")}</label>
-        <div className="flex items-center gap-2 rounded-[16px] border border-line bg-paper p-1.5 ps-4 focus-within:border-forest">
+        <div className="flex items-center gap-2 rounded-full border border-line bg-sheet p-1.5 ps-5 focus-within:border-forest">
           <input id="want" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("I want to…")} maxLength={200} className="h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink-soft" />
-          <button className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-forest text-white hover:bg-forest-deep" aria-label={t("Start a group adventure with this idea")}>
-            <ArrowUp className="h-5 w-5" aria-hidden="true" />
+          <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-forest text-white shadow-[0_8px_18px_-10px_rgb(242_101_63/0.8)] hover:bg-forest-deep" aria-label={t("Start a group adventure with this idea")}>
+            <Send className="h-[18px] w-[18px] rtl:-scale-x-100" aria-hidden="true" />
           </button>
         </div>
       </form>

@@ -18,7 +18,7 @@ export default async function Page() {
     <AppShell>
       <div className="sheet grid overflow-hidden lg:grid-cols-12">
         <div className="relative hidden lg:col-span-5 lg:block">
-          <Image src={crowd} alt={t("Illustration of people seen from above heading off across a city square with bags, maps and phones")} fill placeholder="blur" sizes="40vw" className="object-cover object-center" />
+          <Image src={crowd} alt={t("Illustration of people seen from above heading off across a city square with bags, maps and phones")} fill unoptimized placeholder="blur" sizes="40vw" className="object-cover object-center" />
         </div>
         <div className="p-5 sm:p-8 lg:col-span-7 lg:p-12">
           <h1 className="display text-[clamp(2.1rem,4vw,3.2rem)] font-semibold leading-[1.02] text-pine">{t("Start an adventure")}</h1>

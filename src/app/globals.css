@@ -1,32 +1,37 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f7f1e5;
-  --color-sheet: #fffefa;
-  --color-sand: #ede3d1;
-  --color-sage: #dce5d9;
-  --color-peach: #f1c6a9;
-  --color-forest: #557568;
-  --color-forest-deep: #46645a;
-  --color-pine: #263d35;
-  --color-pine-2: #314c42;
-  --color-terracotta: #d8896c;
-  --color-terracotta-deep: #a55a3f;
-  --color-ink: #29332f;
-  --color-ink-soft: #56625c;
-  --color-line: #e5dbc8;
+  /* Light gray canvas, white cards, coral accent. Names are kept from the first palette so markup stays the same:
+     forest = primary (coral), terracotta = negative (pass, closed, errors), pine = dark text and dark panels. */
+  --color-paper: #eceef2;
+  --color-sheet: #ffffff;
+  --color-frame: #f6f7f9;
+  --color-sand: #f1f2f5;
+  --color-sage: #ffede6;
+  --color-peach: #ffd6c6;
+  --color-forest: #f2653f;
+  --color-forest-deep: #c4441f;
+  --color-pine: #1f2430;
+  --color-pine-2: #2c3241;
+  --color-terracotta: #e5484d;
+  --color-terracotta-deep: #c0302f;
+  --color-go: #1f8f55;
+  --color-sky: #e8f1fb;
+  --color-ink: #262a33;
+  --color-ink-soft: #676d78;
+  --color-line: #e8eaee;
 
-  --font-display: var(--font-fraunces), var(--font-vazir), ui-serif, Georgia, serif;
-  --font-sans: var(--font-manrope), var(--font-vazir), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-lalezar), var(--font-vazir), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), var(--font-vazir), ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sheet: 28px;
-  --radius-panel: 22px;
-  --radius-card: 18px;
-  --radius-btn: 13px;
-  --radius-field: 12px;
+  --radius-sheet: 34px;
+  --radius-panel: 24px;
+  --radius-card: 20px;
+  --radius-btn: 999px;
+  --radius-field: 14px;
 
-  --shadow-soft: 0 1px 2px rgb(38 61 53 / 0.06), 0 10px 28px -14px rgb(38 61 53 / 0.22);
-  --shadow-float: 0 2px 4px rgb(38 61 53 / 0.08), 0 24px 48px -20px rgb(38 61 53 / 0.35);
+  --shadow-soft: 0 1px 2px rgb(31 36 48 / 0.04), 0 12px 30px -16px rgb(31 36 48 / 0.16);
+  --shadow-float: 0 2px 6px rgb(31 36 48 / 0.06), 0 28px 50px -22px rgb(31 36 48 / 0.28);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -38,7 +43,6 @@
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
-    font-feature-settings: "ss01";
   }
   ::selection {
     background: var(--color-peach);
@@ -61,7 +65,7 @@
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: #cdbfa6 transparent;
+    scrollbar-color: #c9cdd5 transparent;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
@@ -71,12 +75,12 @@
 @layer components {
   .display {
     font-family: var(--font-display);
-    font-variation-settings: "SOFT" 60, "WONK" 0;
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: -0.025em;
   }
   .sheet {
-    @apply bg-sheet rounded-[var(--radius-sheet)];
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 30px 60px -40px rgb(38 61 53 / 0.35);
+    @apply bg-frame rounded-[var(--radius-sheet)];
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 30px 60px -44px rgb(31 36 48 / 0.3);
   }
   .panel {
     @apply rounded-[var(--radius-panel)] border border-line bg-sheet;
@@ -95,7 +99,7 @@
   }
   .btn-primary {
     @apply bg-forest text-white;
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.15) inset, 0 6px 16px -8px rgb(38 61 53 / 0.6);
+    box-shadow: 0 8px 18px -10px rgb(242 101 63 / 0.75);
   }
   .btn-primary:hover:not(:disabled) {
     @apply bg-forest-deep;
@@ -110,7 +114,7 @@
     @apply border border-line bg-sheet text-pine;
   }
   .btn-ghost:hover:not(:disabled) {
-    @apply border-forest/40 bg-sage/40;
+    @apply border-forest/40 bg-sage/60;
   }
   .btn-quiet {
     @apply text-pine;
@@ -119,7 +123,7 @@
     @apply bg-sand/70;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-sheet px-3 text-[14px] font-medium text-ink cursor-pointer select-none;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-sheet px-3 text-[14px] font-medium text-ink cursor-pointer select-none;
     min-height: 38px;
     transition: background-color 160ms var(--ease-out), border-color 160ms, color 160ms;
   }
@@ -138,7 +142,7 @@
   }
   .field:focus {
     @apply border-forest outline-none;
-    box-shadow: 0 0 0 3px rgb(85 117 104 / 0.18);
+    box-shadow: 0 0 0 3px rgb(242 101 63 / 0.16);
   }
   .field[aria-invalid="true"] {
     @apply border-terracotta-deep;
@@ -151,9 +155,12 @@
   }
 }
 
-/* Farsi: Persian script must not be tracked apart, and needs taller lines than Fraunces. */
+/* Farsi: Persian script must not be tracked apart, and needs taller lines. */
 html[dir="rtl"] .display {
   letter-spacing: 0;
+  /* Lalezar has one weight; any bolder class would fake-bold it. */
+  font-weight: 400 !important;
+  font-synthesis: none;
   line-height: 1.35 !important;
 }
 html[dir="rtl"] .step-line {
@@ -175,7 +182,7 @@ html[dir="rtl"] .step-line {
   background: var(--color-sheet);
   color: var(--color-pine);
   border: 1.5px solid var(--color-pine);
-  box-shadow: 0 6px 14px -6px rgb(38 61 53 / 0.6);
+  box-shadow: 0 6px 14px -6px rgb(31 36 48 / 0.5);
   transform: rotate(-45deg);
   transition: background-color 160ms;
 }
@@ -183,8 +190,9 @@ html[dir="rtl"] .step-line {
   transform: rotate(45deg);
 }
 .kojo-marker[data-active="true"] {
-  background: var(--color-terracotta);
-  color: var(--color-ink);
+  background: var(--color-forest);
+  border-color: var(--color-forest);
+  color: #fff;
 }
 .leaflet-popup-content-wrapper {
   border-radius: 14px;
@@ -235,11 +243,23 @@ html[dir="rtl"] .step-line {
 .hero-plate { animation: hero-plate 900ms var(--ease-out) 120ms both; }
 .hero-pop { animation: hero-pop 600ms var(--ease-out) 700ms both; }
 .hero-pop-late { animation-delay: 850ms; }
+@keyframes hero-squiggle { from { stroke-dashoffset: 1; } }
+.hero-squiggle path { stroke-dasharray: 1; animation: hero-squiggle 900ms var(--ease-out) 650ms both; }
 
 /* How-it-works: the dashed path draws itself as the steps scroll into view. */
 @supports (animation-timeline: view()) {
   @keyframes step-line { from { transform: scaleX(0); } }
   @keyframes step-icon { from { transform: scale(0.8); opacity: 0.3; } }
+  @keyframes how-squiggle { from { stroke-dashoffset: 1; } }
+  .how-squiggle path { stroke-dasharray: 1; animation: how-squiggle linear both; animation-timeline: view(); animation-range: entry 30% cover 45%; }
+  /* The route reveals from the first step toward the last as the section scrolls in. */
+  @keyframes how-route { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .how-route { animation: how-route linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+  /* Once drawn, the dots keep walking toward the last step. */
+  @keyframes how-march { to { stroke-dashoffset: -29; } }
+  .how-route-line { animation: how-march 1.4s linear infinite; }
+  @keyframes how-card { from { opacity: 0; transform: translateY(28px); } }
+  .how-card { animation: how-card linear both; animation-timeline: view(); animation-range: entry calc(5% + var(--i, 0) * 6%) cover calc(25% + var(--i, 0) * 6%); }
   .step-line { transform-origin: left; animation: step-line linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
   .step-icon { animation: step-icon linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
   /* Closing banner: the painting slides slightly as it passes. */
@@ -249,6 +269,110 @@ html[dir="rtl"] .step-line {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-rise, .hero-pop { animation: hero-fade 200ms ease-out both; }
-  .hero-plate, .step-line, .step-icon, .cta-parallax { animation: none; }
+  .hero-plate, .step-line, .step-icon, .cta-parallax, .how-squiggle path, .how-card, .hero-squiggle path, .how-route, .how-route-line { animation: none; }
 }
 @keyframes hero-fade { from { opacity: 0; } }
+
+/* Category bento: a row is two thirds of a column wide, so a two-row card is 3:4 like the pictures. */
+.cat-grid {
+  container-type: inline-size;
+  grid-auto-rows: calc((100cqw - 0.75rem) / 2 * 2 / 3);
+}
+@media (min-width: 640px) {
+  .cat-grid { grid-auto-rows: calc((100cqw - 2.25rem) / 4 * 2 / 3); }
+}
+/* Category cards: each card floats a few pixels, out of step with its neighbours, and the cards rise in as the grid scrolls into view.
+   The pictures themselves never move or zoom, so they always show in full. */
+@keyframes cat-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6px); }
+}
+.cat-float {
+  animation: cat-float 4.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.7s);
+}
+@supports (animation-timeline: view()) {
+  @keyframes cat-rise { from { opacity: 0; transform: translateY(22px) scale(0.98); } }
+  .cat-rise {
+    animation: cat-rise linear both;
+    animation-timeline: view();
+    animation-range: entry calc(5% + var(--i, 0) * 3%) cover calc(22% + var(--i, 0) * 3%);
+  }
+}
+/* Hidden gems card: a soft coral light drifts across the charcoal. */
+@keyframes gem-glow {
+  from { background-position: 20% 30%, 80% 80%; }
+  to { background-position: 75% 60%, 25% 20%; }
+}
+.gem-glow {
+  background-image: radial-gradient(60% 70% at center, rgb(242 101 63 / 0.38), transparent 70%), radial-gradient(50% 60% at center, rgb(108 138 148 / 0.3), transparent 70%);
+  background-size: 160% 160%, 140% 140%;
+  background-repeat: no-repeat;
+  animation: gem-glow 12s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-float, .cat-rise, .gem-glow { animation: none; }
+}
+
+/* Why-kojo examples. Resting styles are the finished state, so reduced motion shows them complete. */
+.why-card { transition: transform 400ms var(--ease-out), box-shadow 400ms var(--ease-out); }
+.why-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-float); }
+.why-out { opacity: 0.6; }
+.why-strike::after { content: ""; position: absolute; inset-inline: -2px; top: 52%; height: 2px; border-radius: 2px; background: var(--color-terracotta-deep); }
+.why-dot { background: var(--color-peach); animation: why-dot 6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.7s); }
+@keyframes why-dot {
+  0%, 8% { background: var(--color-pine-2); color: transparent; transform: scale(0.9); }
+  14%, 82% { background: var(--color-peach); color: var(--color-pine); transform: scale(1); }
+  92%, 100% { background: var(--color-pine-2); color: transparent; transform: scale(0.9); }
+}
+.why-type { animation: why-type 7s steps(48, end) infinite; }
+@keyframes why-type {
+  0% { clip-path: inset(0 100% 0 0); }
+  45%, 88% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+html[dir="rtl"] .why-type { animation-name: why-type-rtl; }
+@keyframes why-type-rtl {
+  0% { clip-path: inset(0 0 0 100%); }
+  45%, 88% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+@supports (animation-timeline: view()) {
+  @keyframes why-row { from { opacity: 0; transform: translateY(12px); } }
+  .why-row { animation: why-row linear both; animation-timeline: view(); animation-range: entry calc(10% + var(--i, 0) * 8%) cover calc(28% + var(--i, 0) * 8%); }
+  @keyframes why-out { from { opacity: 0; transform: translateY(12px); } 60% { opacity: 1; transform: none; } to { opacity: 0.6; } }
+  .why-out { animation-name: why-out; }
+  @keyframes why-strike { 0%, 55% { transform: scaleX(0); } }
+  .why-strike::after { transform-origin: left; animation: why-strike linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+  html[dir="rtl"] .why-strike::after { transform-origin: right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .why-dot, .why-type, .why-row, .why-strike::after { animation: none; }
+  .why-card:hover { transform: none; }
+}
+
+/* Join page: drifting café, floating pass, split-flap code tiles. Resting styles are the finished state. */
+@keyframes join-drift { from { transform: scale(1.06) translate(0, 0); } to { transform: scale(1.14) translate(-2%, -1.5%); } }
+.join-drift { animation: join-drift 22s ease-in-out infinite alternate; }
+@keyframes join-pass { from { opacity: 0; transform: translateY(24px) rotate(-2deg); } to { opacity: 1; transform: rotate(-2deg); } }
+@keyframes join-bob { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(-1deg) translateY(-6px); } }
+.join-pass { transform: rotate(-2deg); animation: join-pass 700ms var(--ease-out) 250ms both, join-bob 5s ease-in-out 1s infinite; }
+@keyframes join-rise { from { opacity: 0; transform: translateY(14px); } }
+.join-rise { animation: join-rise 600ms var(--ease-out) both; }
+@keyframes join-tile-in { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
+.join-tile { display: block; animation: join-tile-in 500ms var(--ease-out) both; animation-delay: calc(260ms + var(--i, 0) * 55ms); }
+@keyframes join-flap { from { transform: perspective(300px) rotateX(-95deg); opacity: 0.2; } 60% { transform: perspective(300px) rotateX(12deg); } to { transform: none; } }
+.join-flap { display: inline-block; transform-origin: 50% 100%; animation: join-flap 380ms var(--ease-out) both; }
+@keyframes join-caret { 50% { opacity: 0; } }
+.join-caret { animation: join-caret 1s steps(1) infinite; }
+@keyframes join-done { 40% { transform: translateY(-8px) scale(1.06); } }
+.join-done { animation: join-done 520ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes join-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.join-shake { animation: join-shake 380ms ease-in-out; }
+@keyframes join-stamp { from { transform: scale(1.8) rotate(-25deg); opacity: 0; } 70% { transform: scale(0.92); } to { transform: none; opacity: 1; } }
+.join-stamp { animation: join-stamp 450ms var(--ease-out) both; }
+@keyframes join-ready { 0%, 100% { box-shadow: 0 10px 24px -10px rgb(242 101 63 / 0.7); } 50% { box-shadow: 0 10px 34px -6px rgb(242 101 63 / 0.95); } }
+.join-ready { animation: join-ready 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .join-drift, .join-pass, .join-rise, .join-tile, .join-flap, .join-caret, .join-done, .join-shake, .join-stamp, .join-ready { animation: none; }
+}

@@ -12,6 +12,7 @@ import { useT } from "@/components/Lang";
 import { kindLabel, placeName } from "@/lib/i18n";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import { useAdventure } from "@/lib/client";
+import { GroupTools } from "@/components/GroupTools";
 import campfire from "../../../../../public/art/campfire.jpg";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -131,7 +132,7 @@ export default function Results({ params }: { params: Promise<{ code: string }> 
                 )}
               </motion.div>
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.25, ease }}>
-                <h1 dir="auto" className="display text-[clamp(2.6rem,7vw,4.6rem)] font-semibold leading-[0.98]" style={{ fontVariationSettings: '"SOFT" 100, "opsz" 144' }}>{winnerName}</h1>
+                <h1 dir="auto" className="display text-[clamp(2.6rem,7vw,4.6rem)] font-semibold leading-[0.98]">{winnerName}</h1>
                 <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] text-sheet/85">
                   <span className="inline-flex items-center gap-1.5"><Heart className="h-4 w-4 fill-peach text-peach" aria-hidden="true" /><span className="tabular font-bold text-sheet">{t("{a} of {b}", { a: res!.counts[winner.place.id], b: res!.voters })}</span> {t("liked it")}</span>
                   <span>{t("{name}'s pick", { name: d.name })}</span>
@@ -208,6 +209,12 @@ export default function Results({ params }: { params: Promise<{ code: string }> 
               </ul>
             </section>
           )}
+        </div>
+      )}
+      {/* After the decision: settle costs and keep talking. */}
+      {d.isMember && (
+        <div className="mx-auto grid max-w-5xl gap-5 px-4 pb-16 sm:px-6 md:grid-cols-2">
+          <GroupTools d={d} act={act} />
         </div>
       )}
     </div>

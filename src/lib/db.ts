@@ -44,6 +44,15 @@ const SCHEMA = `
     place_id TEXT NOT NULL, value INTEGER NOT NULL, created_at INTEGER NOT NULL,
     PRIMARY KEY (adventure_id, user_id, round, place_id)
   );
+  CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS messages_by_adventure ON messages (adventure_id, id);
   CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
     user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -51,7 +60,18 @@ const SCHEMA = `
 `;
 
 let schema: Promise<void> | undefined;
-const ready = () => (schema ??= client.executeMultiple(SCHEMA).catch((e) => ((schema = undefined), Promise.reject(e))));
+// Columns added after launch; ALTER fails harmlessly once the column exists.
+const MIGRATIONS = [
+  "ALTER TABLE members ADD COLUMN last_seen INTEGER",
+  "ALTER TABLE users ADD COLUMN email TEXT",
+  "ALTER TABLE users ADD COLUMN pass_hash TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)",
+];
+const migrate = async () => {
+  await client.executeMultiple(SCHEMA);
+  for (const m of MIGRATIONS) await client.execute(m).catch((e) => { if (!/duplicate column/i.test(String(e))) throw e; });
+};
+const ready = () => (schema ??= migrate().catch((e) => ((schema = undefined), Promise.reject(e))));
 
 // libSQL rows also carry numeric index keys; copy named columns into plain objects so they serialise cleanly.
 const plain = (rs: ResultSet) => rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])));

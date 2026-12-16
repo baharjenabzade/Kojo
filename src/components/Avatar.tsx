@@ -1,20 +1,38 @@
 "use client";
+import { useMemo } from "react";
+import { createAvatar } from "@dicebear/core";
+import * as notionists from "@dicebear/notionists";
 import { useT } from "./Lang";
 
 export type Person = { name: string; hue: number; id?: string };
 
+/** A drawn face (Notionists by Zoish, CC0), the same for a person everywhere, on a tint from their hue. */
 export function Avatar({ p, size = 32, ring = true }: { p: Person; size?: number; ring?: boolean }) {
   const t = useT();
-  const initial = (p.name || "?").trim().charAt(0).toUpperCase() || "?";
+  const seed = p.id || p.name || "guest";
+  const src = useMemo(() => createAvatar(notionists, { seed, size: 96, backgroundColor: [hslHex(p.hue, 70, 86)] }).toDataUri(), [seed, p.hue]);
   return (
-    <span
+    // eslint-disable-next-line @next/next/no-img-element -- an inline SVG data URI, nothing for next/image to optimise
+    <img
+      src={src}
+      alt=""
       title={p.name || t("Guest")}
-      className={`inline-grid shrink-0 place-items-center rounded-full font-bold text-pine ${ring ? "ring-2 ring-sheet" : ""}`}
-      style={{ width: size, height: size, fontSize: size * 0.42, background: `hsl(${p.hue} 38% 82%)` }}
-    >
-      {initial}
-    </span>
+      width={size}
+      height={size}
+      className={`inline-block shrink-0 rounded-full ${ring ? "ring-2 ring-sheet" : ""}`}
+      style={{ width: size, height: size }}
+    />
   );
+}
+
+/** DiceBear wants hex without the hash. */
+function hslHex(h: number, s: number, l: number) {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return f(0) + f(8) + f(4);
 }
 
 export function AvatarStack({ people, max = 4, size = 30 }: { people: Person[]; max?: number; size?: number }) {

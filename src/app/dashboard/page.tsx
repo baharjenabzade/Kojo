@@ -6,12 +6,14 @@ import { Assistant } from "@/components/Assistant";
 import { AvatarStack } from "@/components/Avatar";
 import { Discover } from "@/components/Discover";
 import { GroupActivity } from "@/components/GroupActivity";
-import { myAdventures, viewState } from "@/lib/adventure";
+import { myAdventures, planCategory, viewState } from "@/lib/adventure";
+import { PlansCalendar } from "@/components/PlansCalendar";
+import { GroupInbox } from "@/components/GroupInbox";
 import { cookies } from "next/headers";
 import { CityRefresh } from "@/components/CityPicker";
 import { cityById, CITY_COOKIE } from "@/lib/cities";
 import { currentUser } from "@/lib/session";
-import puzzleHands from "../../../public/art/puzzle-hands.webp";
+import rooftops from "../../../public/art/rooftops.webp";
 import { localeOf } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 
@@ -32,7 +34,11 @@ export default async function Dashboard() {
   const t = await getT();
   const user = await currentUser();
   const city = cityById((await cookies()).get(CITY_COOKIE)?.value);
-  const active = user ? (await myAdventures(user.id)).find((a) => a.status !== "done") : undefined;
+  const mine = user ? await myAdventures(user.id) : [];
+  const active = mine.find((a) => a.status !== "done");
+  const plans = await Promise.all(
+    mine.map(async (a) => ({ code: a.code, name: a.name, date: a.date, time: a.time, status: a.status, members: a.members, category: await planCategory(a) })),
+  );
   const view = active ? await viewState(active, user) : null;
   const when = view ? new Date(`${view.date}T${view.time}`) : null;
 
@@ -42,11 +48,11 @@ export default async function Dashboard() {
         {/* Upper-left: the city, illustrated */}
         <section aria-labelledby="city-h" className="relative lg:col-span-7">
           <div className="relative min-h-[340px] overflow-hidden rounded-[var(--radius-panel)] sm:min-h-[400px] lg:h-full">
-            <Image src={puzzleHands} alt="" fill priority unoptimized placeholder="blur" sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover object-[50%_45%]" />
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(38_61_53/0.55)_0%,rgb(38_61_53/0)_45%)]" aria-hidden="true" />
+            <Image src={rooftops} alt="" fill priority unoptimized placeholder="blur" sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover object-[50%_35%]" />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(20_24_34/0.72)_0%,rgb(20_24_34/0.25)_38%,rgb(20_24_34/0)_60%)]" aria-hidden="true" />
             <div className="relative flex items-start justify-between gap-4 p-5 sm:p-7">
               <div>
-                <h1 id="city-h" className="display flex items-center gap-2 text-[clamp(2.4rem,5vw,3.8rem)] font-semibold leading-none text-sheet" style={{ fontVariationSettings: '"SOFT" 100, "opsz" 144' }}>
+                <h1 id="city-h" className="display flex items-center gap-2 text-[clamp(2.4rem,5vw,3.8rem)] font-semibold leading-none text-sheet [text-shadow:0_2px_14px_rgb(20_24_34/0.45)]">
                   <MapPin className="h-[0.6em] w-[0.6em] shrink-0 text-peach" aria-hidden="true" />{t(city.name)}
                 </h1>
                 <div className="mt-3"><CityRefresh value={city.id} light /></div>
@@ -89,6 +95,14 @@ export default async function Dashboard() {
         {/* Upper-right: the assistant */}
         <div className="lg:col-span-5">
           <Assistant name={user?.name || undefined} />
+        </div>
+
+        {/* Your plans by day, each with a picture of what the group is into */}
+        <div className="min-w-0 lg:col-span-7">
+          <PlansCalendar plans={plans} />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <GroupInbox />
         </div>
 
         {/* Lower-left: discovery */}

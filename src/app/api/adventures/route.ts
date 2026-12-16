@@ -1,4 +1,4 @@
-import { createAdventure, myAdventures, winnerPlace } from "@/lib/adventure";
+import { createAdventure, lastMessage, myAdventures, winnerPlace } from "@/lib/adventure";
 import { handle } from "@/lib/http";
 import { TEHRAN } from "@/lib/osm";
 import { currentUser, ensureUser } from "@/lib/session";
@@ -11,7 +11,7 @@ export const GET = () =>
     return {
       adventures: await Promise.all((await myAdventures(user.id)).map(async (a) => ({
         code: a.code, name: a.name, city: a.city, date: a.date, time: a.time, status: a.status,
-        members: a.members, isHost: a.host_id === user.id, winner: await winnerPlace(a),
+        members: a.members, isHost: a.host_id === user.id, winner: await winnerPlace(a), lastMessage: await lastMessage(a.id),
       }))),
     };
   });

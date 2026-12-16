@@ -7,13 +7,13 @@ import { api, timeAgo } from "@/lib/client";
 import { eventText } from "@/lib/i18n";
 import { useT } from "./Lang";
 
-export type Ev = { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actor: string | null; hue: number | null };
+export type Ev = { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actorId: string | null; actor: string | null; hue: number | null };
 
 export function EventRow({ e, showAdventure = true }: { e: Ev; showAdventure?: boolean }) {
   const t = useT();
   return (
     <li className="flex gap-3 py-3">
-      {e.actor ? <Avatar p={{ name: e.actor, hue: e.hue ?? 150 }} size={34} ring={false} /> : (
+      {e.actor ? <Avatar p={{ id: e.actorId ?? undefined, name: e.actor, hue: e.hue ?? 150 }} size={34} ring={false} /> : (
         <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-pine text-peach"><Bell className="h-4 w-4" aria-hidden="true" /></span>
       )}
       <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ export function GroupActivity() {
       {events === null ? (
         <ul className="mt-2 space-y-3" aria-label={t("Loading activity")}>{[0, 1, 2].map((i) => <li key={i} className="h-12 animate-pulse rounded-xl bg-sand/60" />)}</ul>
       ) : events.length === 0 ? (
-        <div className="mt-4 flex flex-1 flex-col items-start justify-center rounded-2xl bg-sage/50 p-5">
+        <div className="mt-4 flex flex-1 flex-col items-start justify-center rounded-2xl bg-sky p-5">
           <p className="text-[15.5px] font-semibold text-pine">{t("It's quiet here.")}</p>
           <p className="mt-1 text-[14.5px] text-ink-soft">{t("When your group joins, answers questions or votes, it shows up here.")}</p>
           <Link href="/adventures/new" className="btn btn-ghost mt-4">{t("Start an adventure")}</Link>

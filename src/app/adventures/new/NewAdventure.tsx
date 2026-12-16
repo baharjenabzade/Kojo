@@ -30,7 +30,8 @@ export function NewAdventure({ initialCity }: { initialCity: string }) {
   const [f, setF] = useState({
     name: "",
     hostName: "",
-    date: isoDay(new Date(Date.now() + 86400000)),
+    // The dashboard calendar links here with ?date= for the day that was picked.
+    date: /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") && params.get("date")! >= isoDay(new Date()) ? params.get("date")! : isoDay(new Date(Date.now() + 86400000)),
     time: "18:00",
     groupSize: 4,
     initialPref: params.get("pref") ?? "",

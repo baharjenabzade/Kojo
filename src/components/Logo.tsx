@@ -22,7 +22,7 @@ export function Logo({ href = "/", light = false, size = 30 }: { href?: string; 
   return (
     <Link href={href} className={`inline-flex items-center gap-2 rounded-xl ${light ? "text-sheet" : "text-pine"}`} aria-label={t("kojo home")}>
       <Mark size={size} light={light} />
-      <span className="display text-[26px] font-semibold leading-none tracking-[-0.03em]" style={{ fontVariationSettings: '"SOFT" 100, "opsz" 72', lineHeight: 1 }}>
+      <span className="display text-[26px] font-semibold leading-none tracking-[-0.03em]" style={{ lineHeight: 1 }}>
         {t("kojo")}
       </span>
     </Link>

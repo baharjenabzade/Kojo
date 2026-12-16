@@ -15,8 +15,8 @@ export function OpenBadge({ open }: { open?: boolean }) {
   const t = useT();
   if (open === undefined) return null;
   return (
-    <span className={`inline-flex items-center gap-1 text-[12.5px] font-semibold ${open ? "text-forest-deep" : "text-terracotta-deep"}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${open ? "bg-forest" : "bg-terracotta"}`} aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1 text-[12.5px] font-semibold ${open ? "text-go" : "text-terracotta-deep"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${open ? "bg-go" : "bg-terracotta"}`} aria-hidden="true" />
       {open ? t("Open now") : t("Closed now")}
     </span>
   );

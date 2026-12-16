@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope, Vazirmatn } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Lalezar, Vazirmatn } from "next/font/google";
 import { LangProvider } from "@/components/Lang";
 import { dirOf } from "@/lib/i18n";
 import { getLang, getT } from "@/lib/lang";
@@ -7,9 +7,11 @@ import { OG_IMAGE, siteOrigin } from "@/lib/site";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
-const fraunces = Fraunces({ subsets: ["latin"], axes: ["opsz", "SOFT", "WONK"], variable: "--font-fraunces", display: "swap" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
-// Persian glyphs fall through to Vazirmatn from both font stacks.
+// Headings: Bricolage Grotesque (Latin) and Lalezar (Persian). Body: Figtree (Latin) and Vazirmatn (Persian).
+// The Latin fonts get no Arial fallback: Arial has Persian letters and would win over the Persian fonts.
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap", adjustFontFallback: false });
+const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap", adjustFontFallback: false });
+const lalezar = Lalezar({ subsets: ["arabic"], weight: "400", variable: "--font-lalezar", display: "swap" });
 const vazir = Vazirmatn({ subsets: ["arabic", "latin"], variable: "--font-vazir", display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,7 +32,7 @@ export const viewport: Viewport = { themeColor: "#f7f1e5", width: "device-width"
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang} dir={dirOf(lang)} className={`${fraunces.variable} ${manrope.variable} ${vazir.variable}`}>
+    <html lang={lang} dir={dirOf(lang)} className={`${bricolage.variable} ${figtree.variable} ${lalezar.variable} ${vazir.variable}`}>
       <body className="min-h-dvh">
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>

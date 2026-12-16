@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Check, CircleDashed, Copy, Crown, LoaderCircle, MapPin, Send, Share2, Sparkles, Users } from "lucide-react";
 import { Avatar, AvatarStack } from "@/components/Avatar";
 import { CompassLoader } from "@/components/CompassLoader";
+import { GroupTools } from "@/components/GroupTools";
 import { PlaceArt } from "@/components/PlaceArt";
 import { useT } from "@/components/Lang";
 import { placeName } from "@/lib/i18n";
@@ -117,7 +118,7 @@ function Members({ d }: { d: AdventureView }) {
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">
               {m.name || t("Guest")} {m.isMe && <span className="font-normal text-ink-soft">{t("(you)")}</span>} {m.isHost && <Crown className="ms-0.5 inline h-3.5 w-3.5 text-terracotta-deep" aria-label={t("host")} />}
             </span>
-            <span className={`inline-flex items-center gap-1.5 text-[13px] font-semibold ${done ? "text-forest-deep" : "text-ink-soft"}`}>
+            <span className={`inline-flex items-center gap-1.5 text-[13px] font-semibold ${done ? "text-go" : "text-ink-soft"}`}>
               {done ? <Check className="h-4 w-4" aria-hidden="true" /> : <CircleDashed className="h-4 w-4" aria-hidden="true" />}
               {voting ? (done ? t("Voted") : t("Voting…")) : done ? t("Answered") : t("Not yet")}
             </span>
@@ -251,6 +252,7 @@ export function Hub({ code }: { code: string }) {
           <div className="mt-1"><Members d={d} /></div>
         </section>
         {!(isNew && d.isHost && d.status === "lobby") && d.status !== "done" && <Invite code={code} name={d.name} highlight={false} />}
+        <GroupTools d={d} act={act} />
       </aside>
     </div>
   );

@@ -36,7 +36,7 @@ Default city: Tehran (map center and discovery searches). Groups form ad hoc via
 
 ## Brand Commitments
 
-Name `kojo`, lowercase wordmark, compass-inspired mark with a star. Tagline "Explore more. Decide together." Palette (brief-pinned): Warm Paper #F7F1E5, Forest Green #557568, Deep Pine #263D35, Terracotta #D8896C, Soft Sage #DCE5D9, Sand #EDE3D1, Sunset Peach #F1C6A9, White #FFFEFA, Dark Ink #29332F. Fonts (brief-pinned): Fraunces display, Manrope interface. Personality: curious, adventurous, friendly, intelligent, playful, effortless.
+Name `kojo`, lowercase wordmark, compass-inspired mark with a star. Tagline "Explore more. Decide together." Theme (Dec 2026, matched to the owner's dashboard reference): light gray canvas #ECEEF2, white cards, coral accent #F2653F (deep #C4441F for text), charcoal #1F2430, red #E5484D for pass/closed/errors, green #1F8F55 for open/answered, soft sky #E8F1FB and coral tint #FFEDE6 panels; pill buttons and chips, 24-34px card radii. Font: Poppins for Latin, Vazirmatn for Persian. The first palette (Warm Paper, Forest, Deep Pine, Terracotta; Fraunces + Manrope) is retired. Personality: curious, adventurous, friendly, intelligent, playful, effortless.
 
 ## Evidence on Hand
 

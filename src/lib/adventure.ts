@@ -4,9 +4,10 @@ import { batch, db } from "./db";
 import { eventJson as ev, parseReason, reasonJson } from "./i18n";
 import { recommend } from "./recommend";
 import { tasteFrom, type TasteRow } from "./taste";
+import { split } from "./split";
 import { tally } from "./tally";
 import type { User } from "./session";
-import type { AdventureStatus, Place, Prefs, Rec } from "./types";
+import type { AdventureStatus, CategoryId, Place, Prefs, Rec } from "./types";
 
 export type AdventureRow = {
   id: number;
@@ -250,12 +251,20 @@ export async function pinPlace(adv: AdventureRow, user: User, place: Place) {
 }
 
 /** What one viewer may see. Other people's answers and votes are never included; counts only after the result. */
+// Open group pages poll every few seconds, so anyone seen in the last 20 s is "online".
+const ONLINE_MS = 20_000;
+
+/** Note that a member has the group open. */
+export async function markSeen(adv: AdventureRow, userId: string) {
+  await db.prepare("UPDATE members SET last_seen = ? WHERE adventure_id = ? AND user_id = ?").run(Date.now(), adv.id, userId);
+}
+
 export async function viewState(adv: AdventureRow, viewer: User | null) {
   const members = (await db
     .prepare(
-      "SELECT u.id, u.name, u.hue, m.prefs_done FROM members m JOIN users u ON u.id = m.user_id WHERE m.adventure_id = ? ORDER BY m.joined_at",
+      "SELECT u.id, u.name, u.hue, m.prefs_done, m.last_seen FROM members m JOIN users u ON u.id = m.user_id WHERE m.adventure_id = ? ORDER BY m.joined_at",
     )
-    .all(adv.id)) as { id: string; name: string; hue: number; prefs_done: number }[];
+    .all(adv.id)) as { id: string; name: string; hue: number; prefs_done: number; last_seen: number | null }[];
   const voted = adv.status === "voting" || adv.status === "tiebreak" ? await finishedVoters(adv) : new Set<string>();
   const me = viewer && members.find((m) => m.id === viewer.id);
   const myRow = me
@@ -276,6 +285,14 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
   }
   const host = members.find((m) => m.id === adv.host_id);
   const pins = ((await db.prepare("SELECT place FROM pins WHERE adventure_id = ?").all(adv.id)) as { place: string }[]).map((r) => JSON.parse(r.place) as Place);
+  // Costs and chat are for members only.
+  const expenses = me
+    ? ((await db.prepare("SELECT id, user_id payer, amount, note, created_at createdAt FROM expenses WHERE adventure_id = ? ORDER BY id").all(adv.id)) as { id: number; payer: string; amount: number; note: string; createdAt: number }[])
+    : [];
+  const messages = me
+    ? ((await db.prepare("SELECT * FROM (SELECT id, user_id userId, text, created_at createdAt FROM messages WHERE adventure_id = ? ORDER BY id DESC LIMIT 100) ORDER BY id").all(adv.id)) as { id: number; userId: string; text: string; createdAt: number }[])
+    : [];
+  const costs = me ? { expenses, ...split(members.map((m) => m.id), expenses) } : null;
   return {
     code: adv.code,
     name: adv.name,
@@ -293,11 +310,13 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     host: host ? { name: host.name, hue: host.hue } : null,
     isHost: viewer?.id === adv.host_id,
     isMember: !!me,
-    members: members.map((m) => ({ id: m.id, name: m.name, hue: m.hue, prefsDone: !!m.prefs_done, votesDone: voted.has(m.id), isHost: m.id === adv.host_id, isMe: m.id === viewer?.id })),
+    members: members.map((m) => ({ id: m.id, name: m.name, hue: m.hue, prefsDone: !!m.prefs_done, votesDone: voted.has(m.id), isHost: m.id === adv.host_id, isMe: m.id === viewer?.id, lastSeen: m.last_seen, online: m.id === viewer?.id || Date.now() - (m.last_seen ?? 0) < ONLINE_MS })),
     me: myRow ? { prefs: JSON.parse(myRow.prefs) as Partial<Prefs>, prefsDone: !!myRow.prefs_done, votes: myVotes } : null,
     recs,
     pins,
     results,
+    costs,
+    messages,
   };
 }
 
@@ -312,6 +331,42 @@ export async function myAdventures(userId: string) {
     .all(userId)) as (AdventureRow & { members: number })[];
 }
 
+const MAX_AMOUNT = 1_000_000_000_000;
+
+export async function addExpense(adv: AdventureRow, user: User, amount: number, note: string) {
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new Error("Enter an amount in tomans, more than zero.");
+  await db.prepare("INSERT INTO expenses (adventure_id, user_id, amount, note, created_at) VALUES (?, ?, ?, ?, ?)").run(adv.id, user.id, amount, note.trim().slice(0, 60), Date.now());
+}
+
+/** The person who paid, or the host, can remove a cost. */
+export async function removeExpense(adv: AdventureRow, user: User, id: number) {
+  const r = (await db.prepare("SELECT user_id FROM expenses WHERE id = ? AND adventure_id = ?").get(id, adv.id)) as { user_id: string } | undefined;
+  if (!r) return;
+  if (r.user_id !== user.id && adv.host_id !== user.id) throw new Error("Only the person who paid, or the host, can remove this.");
+  await db.prepare("DELETE FROM expenses WHERE id = ?").run(id);
+}
+
+export async function sendMessage(adv: AdventureRow, user: User, text: string) {
+  const clean = text.trim().slice(0, 500);
+  if (!clean) throw new Error("Write a message first.");
+  await db.prepare("INSERT INTO messages (adventure_id, user_id, text, created_at) VALUES (?, ?, ?, ?)").run(adv.id, user.id, clean, Date.now());
+}
+
+/** Which category picture suits a plan: the winner's category once decided, else the group's most-picked interest. */
+export async function planCategory(adv: AdventureRow): Promise<CategoryId | null> {
+  const won = await winnerPlace(adv);
+  if (won) return won.category;
+  const rows = (await db.prepare("SELECT prefs FROM members WHERE adventure_id = ?").all(adv.id)) as { prefs: string }[];
+  const count: Partial<Record<CategoryId, number>> = {};
+  for (const r of rows) for (const c of (JSON.parse(r.prefs) as Partial<Prefs>).interests ?? []) count[c] = (count[c] ?? 0) + 1;
+  const best = (Object.entries(count) as [CategoryId, number][]).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : null;
+}
+
+export async function lastMessage(advId: number) {
+  return ((await db.prepare("SELECT m.text, m.created_at at, u.name FROM messages m JOIN users u ON u.id = m.user_id WHERE m.adventure_id = ? ORDER BY m.id DESC LIMIT 1").get(advId)) as { text: string; at: number; name: string } | undefined) ?? null;
+}
+
 export async function winnerPlace(adv: AdventureRow): Promise<Place | null> {
   if (!adv.winner) return null;
   const r = (await db.prepare("SELECT place FROM recs WHERE adventure_id = ? AND place_id = ? LIMIT 1").get(adv.id, adv.winner)) as { place: string } | undefined;
@@ -321,11 +376,11 @@ export async function winnerPlace(adv: AdventureRow): Promise<Place | null> {
 export async function activityFor(userId: string, limit = 30) {
   return (await db
     .prepare(
-      `SELECT e.id, e.kind, e.text, e.created_at, a.code, a.name adventure, u.name actor, u.hue FROM events e
+      `SELECT e.id, e.kind, e.text, e.created_at, a.code, a.name adventure, e.user_id actorId, u.name actor, u.hue FROM events e
        JOIN adventures a ON a.id = e.adventure_id
        LEFT JOIN users u ON u.id = e.user_id
        WHERE e.adventure_id IN (SELECT adventure_id FROM members WHERE user_id = ?)
        ORDER BY e.created_at DESC LIMIT ?`,
     )
-    .all(userId, limit)) as { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actor: string | null; hue: number | null }[];
+    .all(userId, limit)) as { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actorId: string | null; actor: string | null; hue: number | null }[];
 }

@@ -1,5 +1,5 @@
 import {
-  byCode, closeVoting, hostDecide, isMember, join, pinPlace, savePrefs, startDiscovery, undoVote, viewState, vote,
+  addExpense, byCode, markSeen, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage, startDiscovery, undoVote, viewState, vote,
 } from "@/lib/adventure";
 import { CATEGORIES } from "@/lib/categories";
 import { handle } from "@/lib/http";
@@ -17,7 +17,12 @@ async function load(ctx: Ctx) {
 }
 
 export const GET = (_req: Request, ctx: Ctx) =>
-  handle(async () => viewState(await load(ctx), await currentUser()));
+  handle(async () => {
+    const adv = await load(ctx);
+    const user = await currentUser();
+    if (user) await markSeen(adv, user.id); // a no-op for non-members
+    return viewState(adv, user);
+  });
 
 // Discovery runs in after() and may call Claude + OpenStreetMap; give it room on serverless.
 export const maxDuration = 60;
@@ -37,7 +42,7 @@ function cleanPrefs(p: Partial<Prefs>): Prefs {
   };
 }
 
-type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number };
+type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string };
 
 export const POST = (req: Request, ctx: Ctx) =>
   handle(async () => {
@@ -51,6 +56,7 @@ export const POST = (req: Request, ctx: Ctx) =>
     }
     const user = await currentUser();
     if (!user || !(await isMember(adv, user.id))) throw new Error("Join this adventure first.");
+    await markSeen(adv, user.id);
     switch (b.action) {
       case "prefs": await savePrefs(adv, user, cleanPrefs(b.prefs ?? {}), !!b.done); break;
       case "start": await startDiscovery(adv, user); break;
@@ -58,6 +64,9 @@ export const POST = (req: Request, ctx: Ctx) =>
       case "undo": await undoVote(adv, user); break;
       case "close": await closeVoting(adv, user); break;
       case "decide": await hostDecide(adv, user, String(b.placeId)); break;
+      case "expense": await addExpense(adv, user, Number(b.amount), String(b.note ?? "")); break;
+      case "unexpense": await removeExpense(adv, user, Number(b.id)); break;
+      case "message": await sendMessage(adv, user, String(b.text ?? "")); break;
       case "pin": {
         const place = await getPlace(String(b.placeId));
         if (!place) throw new Error("We couldn't find that place.");
