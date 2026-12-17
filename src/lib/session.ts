@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
 
 /** email is set once the person has made an account; guests have none. */
@@ -7,6 +7,13 @@ export type User = { id: string; name: string; hue: number; email?: string | nul
 
 export const COOKIE = "kojo_uid";
 export const cookieOptions = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 } as const;
+
+/**
+ * The id in the cookie is the sign-in secret, so it never leaves the server.
+ * Pages and APIs show this one-way stand-in instead: stable per person, useless as a cookie.
+ */
+export const publicId = (id: string) => createHash("sha256").update(`kojo:${id}`).digest("base64url").slice(0, 16);
+export const publicUser = <U extends User | null>(u: U): U => (u ? { ...u, id: publicId(u.id) } : u);
 
 /** Read the device user without creating one (safe in server components). */
 export async function currentUser(): Promise<User | null> {

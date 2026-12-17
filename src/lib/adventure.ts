@@ -6,7 +6,7 @@ import { recommend } from "./recommend";
 import { tasteFrom, type TasteRow } from "./taste";
 import { split } from "./split";
 import { tally } from "./tally";
-import type { User } from "./session";
+import { publicId as pub, type User } from "./session";
 import type { AdventureStatus, CategoryId, Place, Prefs, Rec } from "./types";
 
 export type AdventureRow = {
@@ -292,7 +292,24 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
   const messages = me
     ? ((await db.prepare("SELECT * FROM (SELECT id, user_id userId, text, created_at createdAt FROM messages WHERE adventure_id = ? ORDER BY id DESC LIMIT 100) ORDER BY id").all(adv.id)) as { id: number; userId: string; text: string; createdAt: number }[])
     : [];
-  const costs = me ? { expenses, ...split(members.map((m) => m.id), expenses) } : null;
+  const reacts = messages.length
+    ? ((await db.prepare("SELECT message_id messageId, emoji, user_id userId FROM reactions WHERE message_id >= ? AND message_id IN (SELECT id FROM messages WHERE adventure_id = ?) ORDER BY created_at").all(messages[0].id, adv.id)) as { messageId: number; emoji: string; userId: string }[])
+    : [];
+  const withReactions = messages.map((m) => {
+    const byEmoji = new Map<string, string[]>();
+    for (const r of reacts) if (r.messageId === m.id) byEmoji.set(r.emoji, [...(byEmoji.get(r.emoji) ?? []), r.userId]);
+    return { ...m, userId: pub(m.userId), reactions: [...byEmoji].map(([emoji, users]) => ({ emoji, users: users.map(pub) })) };
+  });
+  // Every user id below goes out as its public stand-in (see publicId).
+  const keyed = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [pub(k), v]));
+  const sp = split(members.map((m) => m.id), expenses);
+  const costs = me
+    ? {
+        expenses: expenses.map((e) => ({ ...e, payer: pub(e.payer) })),
+        total: sp.total, paid: keyed(sp.paid), share: keyed(sp.share), balance: keyed(sp.balance),
+        transfers: sp.transfers.map((x) => ({ ...x, from: pub(x.from), to: pub(x.to) })),
+      }
+    : null;
   return {
     code: adv.code,
     name: adv.name,
@@ -310,13 +327,13 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     host: host ? { name: host.name, hue: host.hue } : null,
     isHost: viewer?.id === adv.host_id,
     isMember: !!me,
-    members: members.map((m) => ({ id: m.id, name: m.name, hue: m.hue, prefsDone: !!m.prefs_done, votesDone: voted.has(m.id), isHost: m.id === adv.host_id, isMe: m.id === viewer?.id, lastSeen: m.last_seen, online: m.id === viewer?.id || Date.now() - (m.last_seen ?? 0) < ONLINE_MS })),
+    members: members.map((m) => ({ id: pub(m.id), name: m.name, hue: m.hue, prefsDone: !!m.prefs_done, votesDone: voted.has(m.id), isHost: m.id === adv.host_id, isMe: m.id === viewer?.id, lastSeen: m.last_seen, online: m.id === viewer?.id || Date.now() - (m.last_seen ?? 0) < ONLINE_MS })),
     me: myRow ? { prefs: JSON.parse(myRow.prefs) as Partial<Prefs>, prefsDone: !!myRow.prefs_done, votes: myVotes } : null,
     recs,
     pins,
     results,
     costs,
-    messages,
+    messages: withReactions,
   };
 }
 
@@ -352,6 +369,18 @@ export async function sendMessage(adv: AdventureRow, user: User, text: string) {
   await db.prepare("INSERT INTO messages (adventure_id, user_id, text, created_at) VALUES (?, ?, ?, ?)").run(adv.id, user.id, clean, Date.now());
 }
 
+/** Quick reactions a member can put on a message; anything else is refused. */
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "🎉", "🙏"];
+
+/** Adds the reaction, or takes it back if this person already gave it. */
+export async function toggleReaction(adv: AdventureRow, user: User, messageId: number, emoji: string) {
+  if (!REACTIONS.includes(emoji)) throw new Error("Pick one of the quick reactions.");
+  const m = await db.prepare("SELECT id FROM messages WHERE id = ? AND adventure_id = ?").get(messageId, adv.id);
+  if (!m) throw new Error("That message is gone.");
+  const del = await db.prepare("DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?").run(messageId, user.id, emoji);
+  if (!del.rowsAffected) await db.prepare("INSERT INTO reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)").run(messageId, user.id, emoji, Date.now());
+}
+
 /** Which category picture suits a plan: the winner's category once decided, else the group's most-picked interest. */
 export async function planCategory(adv: AdventureRow): Promise<CategoryId | null> {
   const won = await winnerPlace(adv);
@@ -374,7 +403,7 @@ export async function winnerPlace(adv: AdventureRow): Promise<Place | null> {
 }
 
 export async function activityFor(userId: string, limit = 30) {
-  return (await db
+  return ((await db
     .prepare(
       `SELECT e.id, e.kind, e.text, e.created_at, a.code, a.name adventure, e.user_id actorId, u.name actor, u.hue FROM events e
        JOIN adventures a ON a.id = e.adventure_id
@@ -382,5 +411,5 @@ export async function activityFor(userId: string, limit = 30) {
        WHERE e.adventure_id IN (SELECT adventure_id FROM members WHERE user_id = ?)
        ORDER BY e.created_at DESC LIMIT ?`,
     )
-    .all(userId, limit)) as { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actorId: string | null; actor: string | null; hue: number | null }[];
+    .all(userId, limit)) as { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actorId: string | null; actor: string | null; hue: number | null }[]).map((e) => ({ ...e, actorId: e.actorId && pub(e.actorId) }));
 }

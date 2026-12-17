@@ -371,8 +371,12 @@ html[dir="rtl"] .why-type { animation-name: why-type-rtl; }
 .join-shake { animation: join-shake 380ms ease-in-out; }
 @keyframes join-stamp { from { transform: scale(1.8) rotate(-25deg); opacity: 0; } 70% { transform: scale(0.92); } to { transform: none; opacity: 1; } }
 .join-stamp { animation: join-stamp 450ms var(--ease-out) both; }
+@keyframes join-tear { 25% { transform: rotate(9deg); } to { transform: translate(34px, 170px) rotate(42deg); opacity: 0; } }
+.join-tear { animation: join-tear 650ms cubic-bezier(0.5, 0, 0.75, 0) 80ms both; }
+@keyframes join-tug { 30% { transform: translateX(-7px) rotate(-1.5deg); } }
+.join-tug { animation: join-tug 420ms var(--ease-out); }
 @keyframes join-ready { 0%, 100% { box-shadow: 0 10px 24px -10px rgb(242 101 63 / 0.7); } 50% { box-shadow: 0 10px 34px -6px rgb(242 101 63 / 0.95); } }
 .join-ready { animation: join-ready 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .join-drift, .join-pass, .join-rise, .join-tile, .join-flap, .join-caret, .join-done, .join-shake, .join-stamp, .join-ready { animation: none; }
+  .join-drift, .join-pass, .join-rise, .join-tile, .join-flap, .join-caret, .join-done, .join-shake, .join-stamp, .join-ready, .join-tear, .join-tug { animation: none; }
 }

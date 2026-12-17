@@ -1,5 +1,6 @@
 import {
-  addExpense, byCode, markSeen, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage, startDiscovery, undoVote, viewState, vote,
+  addExpense, byCode, markSeen, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage,
+  toggleReaction, startDiscovery, undoVote, viewState, vote,
 } from "@/lib/adventure";
 import { CATEGORIES } from "@/lib/categories";
 import { handle } from "@/lib/http";
@@ -42,7 +43,7 @@ function cleanPrefs(p: Partial<Prefs>): Prefs {
   };
 }
 
-type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string };
+type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string; emoji?: string };
 
 export const POST = (req: Request, ctx: Ctx) =>
   handle(async () => {
@@ -67,6 +68,7 @@ export const POST = (req: Request, ctx: Ctx) =>
       case "expense": await addExpense(adv, user, Number(b.amount), String(b.note ?? "")); break;
       case "unexpense": await removeExpense(adv, user, Number(b.id)); break;
       case "message": await sendMessage(adv, user, String(b.text ?? "")); break;
+      case "react": await toggleReaction(adv, user, Number(b.id), String(b.emoji ?? "")); break;
       case "pin": {
         const place = await getPlace(String(b.placeId));
         if (!place) throw new Error("We couldn't find that place.");

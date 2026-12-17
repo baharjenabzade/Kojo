@@ -58,7 +58,7 @@ async function mergeGuest(from: string, to: string) {
     db.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).bind(from), // rows the account already had (same group, same place)
   ];
   await batch([
-    ...move("members"), ...move("saved"), ...move("votes"),
+    ...move("members"), ...move("saved"), ...move("votes"), ...move("reactions"),
     db.prepare("UPDATE adventures SET host_id = ? WHERE host_id = ?").bind(to, from),
     ...["pins", "events", "expenses", "messages"].map((tb) => db.prepare(`UPDATE ${tb} SET user_id = ? WHERE user_id = ?`).bind(to, from)),
     db.prepare("DELETE FROM users WHERE id = ?").bind(from),

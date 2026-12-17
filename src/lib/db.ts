@@ -53,6 +53,10 @@ const SCHEMA = `
     user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS messages_by_adventure ON messages (adventure_id, id);
+  CREATE TABLE IF NOT EXISTS reactions (
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+    emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, user_id, emoji)
+  );
   CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
     user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL

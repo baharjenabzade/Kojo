@@ -15,6 +15,7 @@ import catOutdoors from "../../public/art/cats/outdoors.webp";
 import catEntertainment from "../../public/art/cats/entertainment.webp";
 import { HeroVoteDemo } from "@/components/HeroVoteDemo";
 import { CrowdHero } from "@/components/ui/crowd-hero";
+import { Footer } from "@/components/Footer";
 import { ArrowCta } from "@/components/ui/arrow-cta";
 import { ExpandingCards } from "@/components/ui/expanding-cards";
 import { BookOpen, Castle, DoorOpen, Flower2, Landmark, ShoppingBag, Sun } from "lucide-react";
@@ -327,6 +328,7 @@ export default async function Landing() {
         {/* Closing scene: a crowd walks by while group invites fly out and replies come back. */}
         <CrowdHero className="border-t border-line" />
       </main>
+      <Footer />
 
       <footer className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 pb-10 text-[13px] text-ink-soft sm:px-8">
         <span className="flex items-center gap-2"><Mark size={20} /> {t("kojo · Explore more. Decide together.")}</span>

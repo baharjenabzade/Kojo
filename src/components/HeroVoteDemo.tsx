@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { Heart, X } from "lucide-react";
-import cafeTerrace from "../../public/art/cafe-terrace.webp";
+import streetCorner from "../../public/art/street-corner.webp";
 import { useT } from "./Lang";
 
 const SPRING = { type: "spring", stiffness: 380, damping: 32 } as const;
@@ -52,7 +52,7 @@ export function HeroVoteDemo() {
       <div className="hero-pop absolute -bottom-10 left-4 w-[min(260px,62%)] sm:left-[-28px]">
       <motion.div style={{ rotate, x }} className="rounded-[22px] bg-sheet p-2.5 shadow-[var(--shadow-float)]">
         <div className="relative overflow-hidden rounded-[16px]">
-          <Image src={cafeTerrace} alt="" unoptimized className="aspect-[4/3] h-auto w-full object-cover object-[50%_82%]" />
+          <Image src={streetCorner} alt="" unoptimized className="aspect-[4/3] h-auto w-full object-cover object-[58%_70%]" />
           <span className="absolute left-2 top-2 rounded-lg bg-sheet/90 px-2 py-0.5 text-[12px] font-bold text-pine tabular">{t("{a} / {b}", { a: card, b: 10 })}</span>
           <motion.span
             style={{ opacity: stamp }}

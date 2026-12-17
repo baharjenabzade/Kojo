@@ -10,6 +10,8 @@ import { useT } from "@/components/Lang";
 import sunnyCafe from "../../../public/art/sunny-cafe.webp";
 
 const LEN = 6;
+/** Where the ticket's perforation sits, as % of its width (562 / 741 in the ticket geometry). */
+const PERF = 75.84;
 
 export default function JoinPage() {
   const router = useRouter();
@@ -19,6 +21,7 @@ export default function JoinPage() {
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
   const [shake, setShake] = useState(false);
+  const [torn, setTorn] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const full = code.length === LEN;
 
@@ -33,12 +36,30 @@ export default function JoinPage() {
     setBusy(true);
     try {
       await api(`/api/adventures/${code}`);
+      // The pass is only on wide screens: tear its stub, then board.
+      const seen = matchMedia("(min-width: 1024px) and (prefers-reduced-motion: no-preference)").matches;
+      setTorn(true);
+      if (seen) await new Promise((r) => setTimeout(r, 700));
       router.push(`/a/${code}`);
     } catch (x) {
       fail((x as Error).message);
       setBusy(false);
     }
   }
+
+  const ticket = (
+    <AdmitOneTicket
+      tilt={{}}
+      width={250}
+      name={code.padEnd(LEN, "·")}
+      presenter="kojo"
+      event={t("Group pass")}
+      venue={full ? t("Ready to board") : t("Waiting for your code")}
+      dates={`${code.length}/${LEN}`}
+      stubText={t("Admit one")}
+      watermark={String(LEN)}
+    />
+  );
 
   return (
     <AppShell>
@@ -48,18 +69,10 @@ export default function JoinPage() {
           <Image src={sunnyCafe} alt={t("Illustration of a sunny café with orange walls, big windows, plants and laid tables")} fill unoptimized placeholder="blur" sizes="(min-width: 1024px) 40vw, 100vw" className="join-drift object-cover object-[50%_60%]" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(20_24_34/0)_45%,rgb(20_24_34/0.45))]" aria-hidden="true" />
           {/* Admit-one ticket that fills in as the code is typed; the texture is a live dithering shader. Ticket layout is LTR by design. */}
-          <div dir="ltr" className={`join-pass absolute bottom-6 end-6 -rotate-3 drop-shadow-[0_18px_30px_rgb(20_24_34/0.35)] ${full ? "join-stamp" : ""}`} aria-hidden="true">
-            <AdmitOneTicket
-              tilt={{}}
-              width={250}
-              name={code.padEnd(LEN, "·")}
-              presenter="kojo"
-              event={t("Group pass")}
-              venue={full ? t("Ready to board") : t("Waiting for your code")}
-              dates={`${code.length}/${LEN}`}
-              stubText={t("Admit one")}
-              watermark={String(LEN)}
-            />
+          <div dir="ltr" className={`join-pass absolute bottom-6 end-6 -rotate-3 drop-shadow-[0_18px_30px_rgb(20_24_34/0.35)] ${shake ? "join-shake" : full && !torn ? "join-stamp" : ""}`} aria-hidden="true">
+            {/* Torn: the body keeps everything left of the perforation; a copy clipped to the stub falls away. */}
+            <div className={torn ? "join-tug" : ""} style={torn ? { clipPath: `inset(0 ${100 - PERF}% 0 0)` } : undefined}>{ticket}</div>
+            {torn && <div className="join-tear absolute inset-0" style={{ clipPath: `inset(0 0 0 ${PERF}%)`, transformOrigin: `${PERF}% 100%` }}>{ticket}</div>}
           </div>
         </div>
 

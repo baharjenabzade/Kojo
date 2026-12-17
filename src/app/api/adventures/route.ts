@@ -11,7 +11,7 @@ export const GET = () =>
     return {
       adventures: await Promise.all((await myAdventures(user.id)).map(async (a) => ({
         code: a.code, name: a.name, city: a.city, date: a.date, time: a.time, status: a.status,
-        members: a.members, isHost: a.host_id === user.id, winner: await winnerPlace(a), lastMessage: await lastMessage(a.id),
+        members: a.members, createdAt: a.created_at, isHost: a.host_id === user.id, winner: await winnerPlace(a), lastMessage: await lastMessage(a.id),
       }))),
     };
   });

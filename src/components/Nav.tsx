@@ -1,4 +1,5 @@
 "use client";
+import { SlimFooter } from "./Footer";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -171,7 +172,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-[2000] focus:rounded-lg focus:bg-sheet focus:px-3 focus:py-2">{t("Skip to content")}</a>
       <Nav />
-      <main id="main" className={`mx-auto px-3 pb-32 pt-4 sm:px-6 ${wide ? "max-w-[1360px]" : "max-w-[1180px]"}`}>{children}</main>
+      <main id="main" className={`mx-auto px-3 pb-32 pt-4 sm:px-6 ${wide ? "max-w-[1360px]" : "max-w-[1180px]"}`}>{children}<SlimFooter /></main>
     </>
   );
 }

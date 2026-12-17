@@ -1,76 +1,70 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Plus, Trophy } from "lucide-react";
+import { Plus, Ticket } from "lucide-react";
 import { AppShell } from "@/components/Nav";
-import { PlaceArt } from "@/components/PlaceArt";
 import { myAdventures, winnerPlace } from "@/lib/adventure";
 import { currentUser } from "@/lib/session";
-import { localeOf, placeName } from "@/lib/i18n";
+import { fmtNum } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
+import alley from "../../../public/art/alley-watercolor.webp";
+import { AdventureList, type Item } from "./AdventureList";
 
 export async function generateMetadata() {
   return { title: (await getT())("My adventures") };
 }
 export const dynamic = "force-dynamic";
 
-const LABEL: Record<string, string> = { lobby: "Gathering answers", generating: "Exploring", voting: "Voting", tiebreak: "Tie-breaker", done: "Decided" };
-
-export default async function Adventures() {
+export default async function Adventures({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const t = await getT();
   const user = await currentUser();
   const all = user ? await myAdventures(user.id) : [];
-  const winners = new Map(await Promise.all(all.map(async (a) => [a.code, await winnerPlace(a)] as const)));
   const today = new Date().toISOString().slice(0, 10);
-  const groups = [
-    { id: "active", title: t("Active"), items: all.filter((a) => a.status !== "done") },
-    { id: "upcoming", title: t("Upcoming plans"), items: all.filter((a) => a.status === "done" && a.date >= today) },
-    { id: "past", title: t("Past decisions"), items: all.filter((a) => a.status === "done" && a.date < today) },
-  ];
+  const items: Item[] = await Promise.all(
+    all.map(async (a) => ({
+      code: a.code, name: a.name, city: a.city, date: a.date, time: a.time, status: a.status, members: a.members,
+      group: a.status !== "done" ? "active" : a.date >= today ? "upcoming" : "past",
+      winner: (await winnerPlace(a)) ?? null,
+    })),
+  );
+  const q = String((await searchParams).q ?? "").slice(0, 60);
+  const open = items.filter((a) => a.group === "active").length;
+  const decided = items.length - open;
+
   return (
     <AppShell>
-      <div className="sheet p-5 sm:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="display text-[clamp(2rem,4vw,2.9rem)] font-semibold leading-tight text-pine">{t("My adventures")}</h1>
-          <div className="flex gap-2">
-            <Link href="/join" className="btn btn-ghost">{t("Join with a code")}</Link>
-            <Link href="/adventures/new" className="btn btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> {t("New adventure")}</Link>
+      <div className="sheet p-3 sm:p-5">
+        {/* Banner: a watercolor street drifting slowly behind the title. */}
+        <header className="relative overflow-hidden rounded-[28px] bg-pine">
+          <Image src={alley} alt="" fill priority unoptimized placeholder="blur" sizes="100vw" className="join-drift object-cover object-[50%_45%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(20_24_34/0.78)_0%,rgb(20_24_34/0.35)_55%,rgb(20_24_34/0.05)_100%)] rtl:bg-[linear-gradient(270deg,rgb(20_24_34/0.78)_0%,rgb(20_24_34/0.35)_55%,rgb(20_24_34/0.05)_100%)]" aria-hidden="true" />
+          <div className="relative flex min-h-56 flex-col justify-between gap-6 p-5 sm:min-h-64 sm:p-8">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Link href="/join" className="btn bg-sheet/90 text-pine backdrop-blur-sm hover:bg-sheet"><Ticket className="h-4 w-4" aria-hidden="true" /> {t("Join with a code")}</Link>
+              <Link href="/adventures/new" className="btn btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> {t("New adventure")}</Link>
+            </div>
+            <div>
+              <h1 className="display join-rise text-[clamp(2.3rem,5vw,3.6rem)] font-semibold leading-none text-sheet [text-shadow:0_2px_16px_rgb(20_24_34/0.4)]">{t("My adventures")}</h1>
+              {items.length > 0 && (
+                <p className="join-rise mt-3 flex flex-wrap gap-2" style={{ animationDelay: "120ms" }}>
+                  <span className="rounded-full bg-sheet/15 px-3 py-1 text-[14px] font-semibold text-sheet backdrop-blur-sm">{t("{n} open", { n: fmtNum(open, t.lang) })}</span>
+                  <span className="rounded-full bg-sheet/15 px-3 py-1 text-[14px] font-semibold text-sheet backdrop-blur-sm">{t("{n} decided", { n: fmtNum(decided, t.lang) })}</span>
+                </p>
+              )}
+            </div>
           </div>
+        </header>
+
+        <div className="px-2 pb-4 sm:px-3">
+          {items.length === 0 ? (
+            <div className="mt-6 rounded-[var(--radius-panel)] bg-sage/50 p-8">
+              <p className="display text-[24px] font-semibold text-pine">{t("No adventures yet.")}</p>
+              <p className="mt-1 text-ink-soft">{t("Start one and invite your group. It takes under a minute.")}</p>
+              <Link href="/adventures/new" className="btn btn-primary mt-5">{t("Start an adventure")}</Link>
+            </div>
+          ) : (
+            <AdventureList items={items} initialQ={q} />
+          )}
         </div>
-        {all.length === 0 ? (
-          <div className="mt-8 rounded-[var(--radius-panel)] bg-sage/50 p-8">
-            <p className="display text-[24px] font-semibold text-pine">{t("No adventures yet.")}</p>
-            <p className="mt-1 text-ink-soft">{t("Start one and invite your group. It takes under a minute.")}</p>
-            <Link href="/adventures/new" className="btn btn-primary mt-5">{t("Start an adventure")}</Link>
-          </div>
-        ) : (
-          groups.filter((g) => g.items.length).map((g) => (
-            <section key={g.id} className="mt-8" aria-labelledby={`g-${g.id}`}>
-              <h2 id={`g-${g.id}`} className="text-[15px] font-bold text-ink-soft">{g.title}</h2>
-              <ul className="mt-3 grid gap-3 md:grid-cols-2">
-                {g.items.map((a) => {
-                  const w = winners.get(a.code);
-                  return (
-                    <li key={a.code}>
-                      <Link href={a.status === "done" ? `/a/${a.code}/results` : `/a/${a.code}`} className="flex items-center gap-4 rounded-[var(--radius-card)] border border-line bg-sheet p-3 transition-shadow hover:shadow-[var(--shadow-soft)]">
-                        {w ? <PlaceArt place={w} className="h-20 w-20 shrink-0 rounded-[14px]" /> : (
-                          <span className="grid h-20 w-20 shrink-0 place-items-center rounded-[14px] bg-sand text-[13px] font-bold tracking-widest text-pine tabular" dir="ltr">{a.code}</span>
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className={`text-[12.5px] font-bold ${a.status === "done" ? "text-forest-deep" : "text-terracotta-deep"}`}>{t(LABEL[a.status])}</span>
-                          <span className="display block truncate text-[20px] font-semibold text-pine">{a.name}</span>
-                          <span className="meta block truncate">
-                            {new Date(`${a.date}T${a.time}`).toLocaleDateString(localeOf(t.lang), { day: "numeric", month: "short" })} · {a.members === 1 ? t("{n} person", { n: 1 }) : t("{n} people", { n: a.members })}
-                            {w && <> · <Trophy className="inline h-3.5 w-3.5" aria-hidden="true" /> {placeName(w, t.lang)}</>}
-                          </span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-ink-soft rtl:-scale-x-100" aria-hidden="true" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
-        )}
       </div>
     </AppShell>
   );

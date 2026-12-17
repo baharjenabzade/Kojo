@@ -7,9 +7,9 @@ import { ChatThread } from "./GroupTools";
 import { useT } from "./Lang";
 import { api, timeAgo, useAdventure } from "@/lib/client";
 
-type Group = { code: string; name: string; members: number; lastMessage: { text: string; at: number; name: string } | null };
+type Group = { code: string; name: string; members: number; createdAt: number; lastMessage: { text: string; at: number; name: string } | null };
 
-/** Every group you're in, newest chat first, with the selected group's chat beside it. */
+/** Every group you're in, most recent activity (a message, or being created) first, with the selected group's chat beside it. */
 export function GroupInbox() {
   const t = useT();
   const [groups, setGroups] = useState<Group[] | null>(null);
@@ -18,7 +18,7 @@ export function GroupInbox() {
   useEffect(() => {
     const load = () =>
       api<{ adventures: Group[] }>("/api/adventures")
-        .then((r) => setGroups(r.adventures.sort((a, b) => (b.lastMessage?.at ?? 0) - (a.lastMessage?.at ?? 0))))
+        .then((r) => setGroups(r.adventures.sort((a, b) => active(b) - active(a))))
         .catch(() => setGroups((g) => g ?? []));
     load();
     const id = setInterval(() => document.visibilityState === "visible" && load(), 6000);
@@ -113,4 +113,6 @@ function Thread({ code }: { code: string }) {
   );
 }
 
-const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+// A brand-new group counts as active, so it leads the list instead of hiding at the end.
+const active = (g: Group) => Math.max(g.lastMessage?.at ?? 0, g.createdAt ?? 0);
+export const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);

@@ -35,7 +35,11 @@ export default async function Dashboard() {
   const user = await currentUser();
   const city = cityById((await cookies()).get(CITY_COOKIE)?.value);
   const mine = user ? await myAdventures(user.id) : [];
-  const active = mine.find((a) => a.status !== "done");
+  // Feature the next plan on the calendar; if every open plan's time has passed, the newest one.
+  const open = mine.filter((a) => a.status !== "done");
+  const at = (a: (typeof mine)[number]) => new Date(`${a.date}T${a.time}`).getTime();
+  const now = Date.now();
+  const active = open.filter((a) => at(a) >= now).sort((x, y) => at(x) - at(y))[0] ?? open[0];
   const plans = await Promise.all(
     mine.map(async (a) => ({ code: a.code, name: a.name, date: a.date, time: a.time, status: a.status, members: a.members, category: await planCategory(a) })),
   );
