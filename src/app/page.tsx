@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Accessibility, ArrowRight, ArrowUpRight, Check, Clock, Globe, Heart, ImageOff, Leaf, LockKeyhole, MapPinned, Sparkles, Users, X } from "lucide-react";
-import { Logo, Mark } from "@/components/Logo";
+import { Logo } from "@/components/Logo";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CATEGORIES } from "@/lib/categories";
 import courtyard from "../../public/art/courtyard-cafe.webp";
@@ -329,11 +329,6 @@ export default async function Landing() {
         <CrowdHero className="border-t border-line" />
       </main>
       <Footer />
-
-      <footer className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 pb-10 text-[13px] text-ink-soft sm:px-8">
-        <span className="flex items-center gap-2"><Mark size={20} /> {t("kojo · Explore more. Decide together.")}</span>
-        <span>{t("Map data © OpenStreetMap contributors · Photos via Wikimedia Commons")}</span>
-      </footer>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, Lalezar, Vazirmatn } from "next/font/google";
 import { LangProvider } from "@/components/Lang";
-import { dirOf } from "@/lib/i18n";
+import { dirOf, translate } from "@/lib/i18n";
+import { Intro } from "@/components/Intro";
 import { getLang, getT } from "@/lib/lang";
 import { OG_IMAGE, siteOrigin } from "@/lib/site";
 import "leaflet/dist/leaflet.css";
@@ -32,8 +33,9 @@ export const viewport: Viewport = { themeColor: "#f7f1e5", width: "device-width"
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang} dir={dirOf(lang)} className={`${bricolage.variable} ${figtree.variable} ${lalezar.variable} ${vazir.variable}`}>
+    <html suppressHydrationWarning lang={lang} dir={dirOf(lang)} className={`${bricolage.variable} ${figtree.variable} ${lalezar.variable} ${vazir.variable}`}>
       <body className="min-h-dvh">
+        <Intro word={translate(lang, "kojo?")} />
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>
     </html>

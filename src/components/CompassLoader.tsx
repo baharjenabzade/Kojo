@@ -1,4 +1,5 @@
 "use client";
+import { Mark } from "./Logo";
 import { useEffect, useState } from "react";
 import { useT } from "./Lang";
 
@@ -18,23 +19,14 @@ export function CompassLoader({ light = false }: { light?: boolean }) {
     const t = setInterval(() => setI((x) => Math.min(x + 1, LINES.length - 1)), 3200);
     return () => clearInterval(t);
   }, []);
-  const ink = light ? "#f7f1e5" : "#263d35";
   return (
     <div className="flex flex-col items-center text-center" role="status" aria-live="polite">
-      <svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="44" fill="none" stroke={ink} strokeOpacity="0.25" strokeWidth="1.5" />
-        <circle cx="50" cy="50" r="36" fill="none" stroke={ink} strokeWidth="2" />
-        {[0, 90, 180, 270].map((a) => (
-          <line key={a} x1="50" y1="9" x2="50" y2="16" stroke={ink} strokeWidth="2" strokeLinecap="round" transform={`rotate(${a} 50 50)`} />
-        ))}
-        <g className="origin-center animate-[kojo-search_3.2s_cubic-bezier(.45,0,.2,1)_infinite]" style={{ transformBox: "view-box" }}>
-          <path d="M50 18 56 50 50 54 44 50Z" fill="#d8896c" />
-          <path d="M50 82 56 50 50 46 44 50Z" fill={ink} fillOpacity="0.55" />
-        </g>
-        <circle cx="50" cy="50" r="3.2" fill={ink} />
-      </svg>
+      {/* The kojo pin hopping on the spot while places are found. */}
+      <div className="flex flex-col items-center gap-1.5" aria-hidden="true">
+        <Mark size={96} light={light} animate="loop" />
+        <span className={`kj-shadow h-2.5 w-14 rounded-full ${light ? "bg-sheet/25" : "bg-pine/15"}`} />
+      </div>
       <p className={`display mt-5 min-h-[2.6em] max-w-xs text-[22px] font-medium leading-snug ${light ? "text-sheet" : "text-pine"}`}>{t(LINES[i])}</p>
-      <style>{`@keyframes kojo-search{0%{transform:rotate(-40deg)}35%{transform:rotate(70deg)}60%{transform:rotate(15deg)}80%{transform:rotate(35deg)}100%{transform:rotate(-40deg)}}`}</style>
     </div>
   );
 }

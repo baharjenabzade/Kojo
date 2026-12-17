@@ -375,6 +375,30 @@ html[dir="rtl"] .why-type { animation-name: why-type-rtl; }
 .join-tear { animation: join-tear 650ms cubic-bezier(0.5, 0, 0.75, 0) 80ms both; }
 @keyframes join-tug { 30% { transform: translateX(-7px) rotate(-1.5deg); } }
 .join-tug { animation: join-tug 420ms var(--ease-out); }
+/* kojo mark motion. Intro: drop with a squash, then the fingers wave. Loop: hop and wave forever. */
+.kj-mark .kj-finger { transform-box: fill-box; transform-origin: 0% 100%; }
+@keyframes kj-drop { 0% { transform: translateY(-70%) scale(0.9, 1.15); opacity: 0; } 55% { transform: translateY(4%) scale(1.08, 0.88); opacity: 1; } 75% { transform: translateY(-3%) scale(0.97, 1.04); } 100% { transform: none; } }
+@keyframes kj-wave { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-16deg); } 70% { transform: rotate(8deg); } }
+@keyframes kj-hop { 0%, 100% { transform: translateY(0) scale(1.06, 0.94); } 15% { transform: translateY(0) scale(1); } 50% { transform: translateY(-22%) scale(0.97, 1.03); } }
+@keyframes kj-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.55); opacity: 0.5; } }
+.kj-a-intro { transform-origin: 50% 100%; animation: kj-drop 700ms cubic-bezier(0.3, 1.2, 0.5, 1) 150ms both; }
+.kj-a-intro .kj-finger { animation: kj-wave 650ms ease-in-out both; animation-delay: calc(800ms + var(--i) * 80ms); }
+.kj-a-loop { transform-origin: 50% 100%; animation: kj-hop 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.kj-a-loop .kj-finger { animation: kj-wave 900ms ease-in-out infinite; animation-delay: calc(var(--i) * 90ms); }
+.kj-shadow { animation: kj-shadow 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes kj-word { from { opacity: 0; transform: translateY(12px); } }
+@keyframes kj-wipe { to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
+.kj-intro { display: none; }
+html[data-intro] .kj-intro {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 3000; background: var(--color-forest);
+  clip-path: inset(0 0 0 0); animation: kj-wipe 600ms cubic-bezier(0.7, 0, 0.2, 1) 1700ms forwards;
+}
+html[data-intro] .kj-intro-word { animation: kj-word 500ms var(--ease-out) 550ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .kj-a-loop, .kj-a-loop .kj-finger, .kj-shadow { animation: none; }
+  .kj-intro { display: none !important; }
+}
+
 @keyframes join-ready { 0%, 100% { box-shadow: 0 10px 24px -10px rgb(242 101 63 / 0.7); } 50% { box-shadow: 0 10px 34px -6px rgb(242 101 63 / 0.95); } }
 .join-ready { animation: join-ready 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {

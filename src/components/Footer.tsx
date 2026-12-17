@@ -117,7 +117,7 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 py-6 text-[13px] text-white/80">
           <span className="flex items-center gap-2"><Mark size={18} light /> © {new Date().getFullYear()} kojo</span>
-          <OsmCredit />
+          <span><OsmCredit /> · {t("Photos via Wikimedia Commons")}</span>
           <LangToggle className="text-white hover:bg-white/10" />
         </div>
       </div>
