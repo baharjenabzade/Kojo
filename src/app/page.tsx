@@ -5,7 +5,6 @@ import { Logo, Mark } from "@/components/Logo";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CATEGORIES } from "@/lib/categories";
 import courtyard from "../../public/art/courtyard-cafe.webp";
-import elevatedTrain from "../../public/art/elevated-train.webp";
 import friendsCircle from "../../public/art/friends-circle.webp";
 import catCafe from "../../public/art/cats/cafe.webp";
 import catRestaurant from "../../public/art/cats/restaurant.webp";
@@ -15,6 +14,10 @@ import catCulture from "../../public/art/cats/culture.webp";
 import catOutdoors from "../../public/art/cats/outdoors.webp";
 import catEntertainment from "../../public/art/cats/entertainment.webp";
 import { HeroVoteDemo } from "@/components/HeroVoteDemo";
+import { CrowdHero } from "@/components/ui/crowd-hero";
+import { ArrowCta } from "@/components/ui/arrow-cta";
+import { ExpandingCards } from "@/components/ui/expanding-cards";
+import { BookOpen, Castle, DoorOpen, Flower2, Landmark, ShoppingBag, Sun } from "lucide-react";
 import { LangToggle } from "@/components/Lang";
 import { getT } from "@/lib/lang";
 import { fmtNum } from "@/lib/i18n";
@@ -53,6 +56,18 @@ const STEPS = [
   { icon: Heart, tone: { baseColor: "#1f2430", fillColor: "#f2653f", textColor: "#ffffff", fillTextColor: "#ffffff" }, title: "Swipe, then go", body: "Everyone votes in private. The place with the most likes wins, with directions ready." },
 ];
 
+// Famous places in Shiraz. Photos: Wikimedia Commons (CC BY / CC BY-SA); the licence needs the credit, shown on each open card.
+// shortcut: photos are hotlinked from upload.wikimedia.org; copy them into public/ to stop depending on it.
+const SHIRAZ = [
+  { id: "eram", title: "Eram Garden", description: "A historic Persian garden of cypress paths and a Qajar-era mansion, part of the UNESCO-listed Persian Garden.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Eramgarden98.jpg/1280px-Eramgarden98.jpg", icon: Flower2, credit: "Ebrahim Rahiminezhad, CC BY-SA 4.0" },
+  { id: "nasir", title: "Nasir al-Mulk Mosque", description: "The Pink Mosque. Morning sun through its stained glass fills the prayer hall with colour.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/2018-09-22_Iran%2C_Shiraz%2C_Nasir_al-Mulk_Mosque_%28winter_prayer_hall%29_%283%29.jpg/1280px-2018-09-22_Iran%2C_Shiraz%2C_Nasir_al-Mulk_Mosque_%28winter_prayer_hall%29_%283%29.jpg", icon: Sun, credit: "Laurens R. Krol, CC BY 4.0" },
+  { id: "hafez", title: "Tomb of Hafez", description: "The garden tomb of the 14th-century poet Hafez, where people come to read his poems.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Mausoleo_de_Hafez%2C_Shiraz%2C_Ir%C3%A1n%2C_2016-09-24%2C_DD_12-14_HDR.jpg/1280px-Mausoleo_de_Hafez%2C_Shiraz%2C_Ir%C3%A1n%2C_2016-09-24%2C_DD_12-14_HDR.jpg", icon: BookOpen, credit: "Diego Delso, CC BY-SA 4.0" },
+  { id: "vakil", title: "Vakil Bazaar", description: "A vaulted brick bazaar built in the 18th century under Karim Khan Zand.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Bazaar_de_Vakil%2C_Shiraz%2C_Ir%C3%A1n%2C_2016-09-24%2C_DD_48.jpg/1280px-Bazaar_de_Vakil%2C_Shiraz%2C_Ir%C3%A1n%2C_2016-09-24%2C_DD_48.jpg", icon: ShoppingBag, credit: "Diego Delso, CC BY-SA 4.0" },
+  { id: "arg", title: "Arg of Karim Khan", description: "An 18th-century Zand citadel in the heart of the city. One of its corner towers leans.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Arg_of_Karim_Khan%2C_Shiraz_01.jpg/1280px-Arg_of_Karim_Khan%2C_Shiraz_01.jpg", icon: Castle, credit: "Bernard Gagnon, CC BY-SA 4.0" },
+  { id: "quran", title: "Quran Gate", description: "The historic northern gateway into Shiraz, on the road to Isfahan.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Shiraz_Quran_Gate_at_night.jpg/1280px-Shiraz_Quran_Gate_at_night.jpg", icon: DoorOpen, credit: "Bernd81, CC BY-SA 4.0" },
+  { id: "persepolis", title: "Persepolis", description: "The Achaemenid ceremonial capital, about an hour's drive from Shiraz. A UNESCO World Heritage site.", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Persepolis%2C_Iran_15.jpg/1280px-Persepolis%2C_Iran_15.jpg", icon: Landmark, credit: "Bernard Gagnon, CC BY-SA 4.0" },
+];
+
 export default async function Landing() {
   const t = await getT();
   // The headline marks its coloured words with *…*, so each language chooses which words they are.
@@ -88,9 +103,10 @@ export default async function Landing() {
               {t("Discover interesting places, explore new experiences, and find somewhere everyone actually wants to go.")}
             </p>
             <div className="hero-rise [animation-delay:180ms] mt-8 flex flex-wrap gap-3">
-              <Link href="/adventures/new" className="btn btn-primary h-13 px-6 text-[16px]">
+              {/* A dashed arrow follows the mouse and points at this button. */}
+              <ArrowCta href="/adventures/new" className="btn btn-primary h-13 px-6 text-[16px]">
                 {t("Start an adventure")} <ArrowRight className="h-4.5 w-4.5 rtl:-scale-x-100" aria-hidden="true" />
-              </Link>
+              </ArrowCta>
               <Link href="/join" className="btn btn-ghost h-13 px-6 text-[16px]">{t("Join a group")}</Link>
             </div>
             <p className="hero-rise [animation-delay:260ms] mt-6 flex items-center gap-2 text-[14px] text-ink-soft">
@@ -161,7 +177,7 @@ export default async function Landing() {
                     role={undefined}
                     borderColor="transparent"
                     className="h-full cursor-default"
-                    style={{ borderRadius: 26, padding: "1.5rem 1.5rem 1.75rem", boxShadow: "var(--shadow-soft)" }}
+                    style={{ borderRadius: 26, borderWidth: 0, padding: "1.5rem 1.5rem 1.75rem", boxShadow: "var(--shadow-soft)" }}
                   >
                     <span className="display pointer-events-none absolute -end-2 -top-6 -z-10 text-[120px] leading-none opacity-[0.13] transition-transform duration-500 ease-[var(--ease-out)] group-hover:-translate-y-1 group-hover:scale-105" aria-hidden="true">
                       {fmtNum(i + 1, t.lang)}
@@ -177,6 +193,15 @@ export default async function Landing() {
             </ol>
             </div>
           </div>
+        </section>
+
+        <section aria-labelledby="shiraz" className="mx-auto max-w-[1240px] px-5 pt-20 sm:px-8">
+          <h2 id="shiraz" className="display text-[clamp(2rem,4vw,3rem)] font-bold leading-tight text-pine">{t("Famous places in Shiraz")}</h2>
+          <p className="mt-2 text-[16px] text-ink-soft">{t("Hover or tap a card to see more.")}</p>
+          <ExpandingCards
+            className="mt-8"
+            items={SHIRAZ.map(({ id, title, description, img, icon: I, credit }) => ({ id, title: t(title), description: t(description), imgSrc: img, icon: <I className="h-5 w-5" />, credit: `${t("Photo")}: ${credit}, Wikimedia Commons` }))}
+          />
         </section>
 
         <section aria-labelledby="cats" className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8">
@@ -299,20 +324,8 @@ export default async function Landing() {
             </div>
           </div>
         </section>
-
-        <section className="mx-auto max-w-[1240px] px-5 pb-16 sm:px-8">
-          <div className="relative overflow-hidden rounded-[32px] bg-pine">
-            <Image src={elevatedTrain} alt="" fill unoptimized placeholder="blur" sizes="(min-width: 1240px) 1180px, 100vw" className="cta-parallax object-cover object-[50%_55%]" />
-            <div className="absolute inset-0 bg-[radial-gradient(70%_80%_at_50%_50%,rgb(20_24_34/0.55),rgb(20_24_34/0.15))]" aria-hidden="true" />
-            <div className="relative px-7 py-16 text-center sm:py-24">
-              <h2 className="display mx-auto max-w-2xl text-[clamp(2.2rem,5vw,3.8rem)] font-semibold leading-[1.02] text-sheet">{t("Find somewhere everyone loves.")}</h2>
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Link href="/adventures/new" className="btn btn-primary h-13 px-6 text-[16px]">{t("Start an adventure")}</Link>
-                <Link href="/join" className="btn h-13 border border-sheet/40 px-6 text-[16px] text-sheet hover:bg-sheet/10">{t("I have a code")}</Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* Closing scene: a crowd walks by while group invites fly out and replies come back. */}
+        <CrowdHero className="border-t border-line" />
       </main>
 
       <footer className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-5 pb-10 text-[13px] text-ink-soft sm:px-8">

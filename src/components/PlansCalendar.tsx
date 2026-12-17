@@ -1,26 +1,18 @@
 "use client";
-import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, Users } from "lucide-react";
 import { useT } from "./Lang";
+import { CategoryIcon } from "./CategoryIcon";
 import { localeOf } from "@/lib/i18n";
 import type { CategoryId } from "@/lib/types";
-import cafe from "../../public/art/cats/cafe.webp";
-import restaurant from "../../public/art/cats/restaurant.webp";
-import games from "../../public/art/cats/games.webp";
-import amusement from "../../public/art/cats/amusement.webp";
-import culture from "../../public/art/cats/culture.webp";
-import outdoors from "../../public/art/cats/outdoors.webp";
-import entertainment from "../../public/art/cats/entertainment.webp";
-import courtyard from "../../public/art/courtyard-cafe.webp";
 
 export type Plan = { code: string; name: string; date: string; time: string; status: string; category: CategoryId | null; members: number };
 
-// Hidden gems and plans with no taste yet get the courtyard café.
-const ART: Record<string, StaticImageData> = { cafe, restaurant, games, amusement, culture, outdoors, entertainment };
-const artFor = (c: CategoryId | null) => (c && ART[c]) || courtyard;
-// Each kind of plan gets a soft tint so a busy week still reads at a glance.
+// Each kind of plan gets its own accent; the card picture is a simple flat scene drawn in it.
+const ACCENT: Record<string, string> = { cafe: "#f2653f", restaurant: "#c4441f", games: "#3d7cc9", amusement: "#e0a21b", culture: "#7b5cc4", outdoors: "#2f9a5a", entertainment: "#d9476b" };
+const accentFor = (c: CategoryId | null) => (c && ACCENT[c]) || "#f2653f";
+// Soft card tint so a busy week still reads at a glance.
 const TINT: Record<string, string> = { cafe: "bg-peach/55", restaurant: "bg-sage", games: "bg-sky", amusement: "bg-[#fff1c9]", culture: "bg-[#efe7fb]", outdoors: "bg-[#e3f4e6]", entertainment: "bg-[#ffe3ea]" };
 const tintFor = (c: CategoryId | null) => (c && TINT[c]) || "bg-sand";
 
@@ -102,7 +94,7 @@ export function PlansCalendar({ plans }: { plans: Plan[] }) {
                     <li key={p.code}>
                       <Link href={`/a/${p.code}`} className={`group block overflow-hidden rounded-[14px] ${tintFor(p.category)} transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]`}>
                         <span className="relative block aspect-[4/3] overflow-hidden">
-                          <Image src={artFor(p.category)} alt="" fill sizes="140px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                          <PlanArt category={p.category} />
                         </span>
                         <span className="block p-2">
                           <span dir="auto" className="line-clamp-2 text-[13.5px] font-bold leading-tight text-pine">{p.name}</span>
@@ -136,5 +128,22 @@ export function PlansCalendar({ plans }: { plans: Plan[] }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** Flat little scene: a sun, rolling hills and the plan's category icon, all in one accent colour. */
+function PlanArt({ category }: { category: CategoryId | null }) {
+  const c = accentFor(category);
+  return (
+    <span className="absolute inset-0 transition-transform duration-500 group-hover:scale-105" style={{ background: `color-mix(in srgb, ${c} 16%, #fff)` }} aria-hidden="true">
+      <svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+        <circle cx="96" cy="22" r="13" fill={c} opacity=".28" />
+        <path d="M0 66C22 54 40 56 62 64s44 6 58-4v30H0Z" fill={c} opacity=".22" />
+        <path d="M0 76c26-10 48-8 70-2s36 4 50-2v18H0Z" fill={c} opacity=".38" />
+      </svg>
+      <span className="absolute left-1/2 top-[44%] grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white shadow-sm" style={{ color: c }}>
+        {category ? <CategoryIcon id={category} className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
+      </span>
+    </span>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { CodeRevealButton } from "@/components/ui/code-reveal-button";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -83,9 +84,14 @@ function Invite({ code, name, highlight }: { code: string; name: string; highlig
     <section aria-labelledby="inv-h" className={`rounded-[var(--radius-panel)] p-5 ${highlight ? "bg-pine text-sheet" : "bg-sand/60"}`}>
       <h2 id="inv-h" className="text-[16px] font-bold">{highlight ? t("Your adventure is ready. Invite the group!") : t("Invite people")}</h2>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button dir="ltr" onClick={() => copy(code, "code")} className={`rounded-[14px] px-4 py-2 text-[26px] font-bold tracking-[0.25em] tabular ${highlight ? "bg-pine-2" : "bg-sheet"}`} aria-label={t("Join code {code}. Copy code", { code: code.split("").join(" ") })}>
-          {code}
-        </button>
+        <CodeRevealButton
+          code={code}
+          frontText={t("Peel to see the code")}
+          backText={t("Your join code")}
+          copiedText={t("Code copied.")}
+          onCopy={() => copy(code, "code")}
+          aria-label={t("Join code {code}. Copy code", { code: code.split("").join(" ") })}
+        />
         <div className="flex flex-wrap gap-2">
           <a className={`btn ${highlight ? "bg-[#2aabee] text-white hover:bg-[#229ed9]" : "btn-ghost"}`} href={telegram} target="_blank" rel="noopener noreferrer">
             <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t("Share on Telegram")}
