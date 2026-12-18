@@ -1,5 +1,5 @@
 import {
-  addExpense, byCode, markSeen, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage,
+  addExpense, byCode, markSeen, maybeAutoStart, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage, setAnswerTimer,
   toggleReaction, startDiscovery, undoVote, viewState, vote,
 } from "@/lib/adventure";
 import { CATEGORIES } from "@/lib/categories";
@@ -19,9 +19,11 @@ async function load(ctx: Ctx) {
 
 export const GET = (_req: Request, ctx: Ctx) =>
   handle(async () => {
-    const adv = await load(ctx);
+    let adv = await load(ctx);
     const user = await currentUser();
     if (user) await markSeen(adv, user.id); // a no-op for non-members
+    // Polling clients drive the answer timer: once it runs out, discovery starts by itself.
+    if (await maybeAutoStart(adv)) adv = (await byCode(adv.code))!;
     return viewState(adv, user);
   });
 
@@ -43,7 +45,7 @@ function cleanPrefs(p: Partial<Prefs>): Prefs {
   };
 }
 
-type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string; emoji?: string };
+type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string; emoji?: string; minutes?: number; extend?: boolean };
 
 export const POST = (req: Request, ctx: Ctx) =>
   handle(async () => {
@@ -61,6 +63,7 @@ export const POST = (req: Request, ctx: Ctx) =>
     switch (b.action) {
       case "prefs": await savePrefs(adv, user, cleanPrefs(b.prefs ?? {}), !!b.done); break;
       case "start": await startDiscovery(adv, user); break;
+      case "timer": await setAnswerTimer(adv, user, Number(b.minutes), !!b.extend); break;
       case "vote": await vote(adv, user, String(b.placeId), Number(b.value)); break;
       case "undo": await undoVote(adv, user); break;
       case "close": await closeVoting(adv, user); break;

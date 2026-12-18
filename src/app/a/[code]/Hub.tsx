@@ -3,13 +3,13 @@ import { CodeRevealButton } from "@/components/ui/code-reveal-button";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, CircleDashed, Copy, Crown, LoaderCircle, MapPin, Send, Share2, Sparkles, Users } from "lucide-react";
+import { CalendarDays, Check, CircleDashed, Copy, Crown, LoaderCircle, MapPin, Send, Share2, Sparkles, Timer, Users } from "lucide-react";
 import { Avatar, AvatarStack } from "@/components/Avatar";
 import { CompassLoader } from "@/components/CompassLoader";
 import { GroupTools } from "@/components/GroupTools";
 import { PlaceArt } from "@/components/PlaceArt";
-import { useT } from "@/components/Lang";
-import { placeName } from "@/lib/i18n";
+import { useLang, useT } from "@/components/Lang";
+import { fmtNum, placeName } from "@/lib/i18n";
 import { formatWhen, useAdventure } from "@/lib/client";
 import type { AdventureView } from "@/lib/adventure";
 
@@ -135,6 +135,33 @@ function Members({ d }: { d: AdventureView }) {
   );
 }
 
+/** The answer window: counts down from the first answer, then Kojo starts on its own. */
+function AnswerTimer({ deadline, light }: { deadline: number | null; light?: boolean }) {
+  const t = useT();
+  const lang = useLang();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (deadline == null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [deadline]);
+  const tone = light ? "text-sheet/80" : "text-ink-soft";
+  if (deadline == null)
+    return <p className={`flex items-center gap-2 text-[14.5px] ${tone}`}><Timer className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("A 10-minute answer timer starts when the first person answers, unless the host sets one.")}</p>;
+  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const clock = `${fmtNum(Math.floor(left / 60), lang)}:${fmtNum(left % 60, lang).padStart(2, fmtNum(0, lang))}`;
+  return (
+    <p className={`flex items-center gap-2 text-[14.5px] ${tone}`}>
+      <Timer className="h-4 w-4 shrink-0 text-forest" aria-hidden="true" />
+      {left > 0 ? (
+        <span role="timer" className="tabular">{t("Kojo suggests places in {time}, or as soon as everyone has answered.", { time: clock })}</span>
+      ) : (
+        <span>{t("Time's up. Kojo is gathering everyone's answers.")}</span>
+      )}
+    </p>
+  );
+}
+
 export function Hub({ code }: { code: string }) {
   const t = useT();
   const { data: d, error, act } = useAdventure(code);
@@ -157,11 +184,11 @@ export function Hub({ code }: { code: string }) {
     );
   if (!d) return <div className="sheet grid min-h-80 place-items-center"><LoaderCircle className="h-6 w-6 animate-spin text-forest" aria-label={t("Loading")} /></div>;
 
-  const run = async (label: string, action: string) => {
+  const run = async (label: string, action: string, payload?: Record<string, unknown>) => {
     setBusy(label);
     setErr("");
     try {
-      await act(action);
+      await act(action, payload);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -178,6 +205,7 @@ export function Hub({ code }: { code: string }) {
     );
 
   const answered = d.members.filter((m) => m.prefsDone).length;
+  const timeUp = d.answerDeadline != null && Date.now() >= d.answerDeadline;
   const voted = d.members.filter((m) => m.votesDone).length;
 
   return (
@@ -219,17 +247,33 @@ export function Hub({ code }: { code: string }) {
               <section className="rounded-[var(--radius-panel)] bg-sage/50 p-6">
                 <h2 className="text-[18px] font-bold text-pine">{t("Ready when you are")}</h2>
                 <p className="mt-1 text-[15px] text-ink-soft">
-                  <span className="tabular font-semibold text-pine">{t("{a} of {b}", { a: answered, b: d.members.length })}</span> {t("answered")}{d.members.length < d.groupSize ? t(", {n} still to join", { n: d.groupSize - d.members.length }) : ""}. {t("Kojo uses everyone who has answered when you start.")}
+                  <span className="tabular font-semibold text-pine">{t("{a} of {b}", { a: answered, b: d.members.length })}</span> {t("answered")}{d.members.length < d.groupSize ? t(", {n} still to join", { n: d.groupSize - d.members.length }) : ""}. {t("Kojo waits for everyone's answers so every opinion counts.")}
                 </p>
                 {d.error && <p role="alert" className="mt-3 rounded-xl bg-peach/60 p-3 text-[14.5px] text-ink">{t("Last try didn't work: {msg}", { msg: t(d.error) })}</p>}
-                <button className="btn btn-primary mt-4" disabled={!!busy || answered === 0} onClick={() => run("start", "start")}>
+                <div className="mt-3"><AnswerTimer deadline={d.answerDeadline} /></div>
+                {/* The host picks how long everyone gets, or adds time while it runs. */}
+                <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("Answer time")}>
+                  <span className="text-[13.5px] font-semibold text-pine">{t("Answer time")}</span>
+                  {[5, 10, 15, 30, 60].map((n) => (
+                    <button key={n} type="button" className="rounded-full border border-line bg-sheet px-3 py-1 text-[13.5px] font-semibold text-ink hover:border-forest hover:text-forest disabled:opacity-50" disabled={!!busy} onClick={() => run(`timer${n}`, "timer", { minutes: n })}>
+                      {t("{n} min", { n })}
+                    </button>
+                  ))}
+                  {d.answerDeadline != null && (
+                    <button type="button" className="rounded-full bg-forest px-3 py-1 text-[13.5px] font-semibold text-white hover:bg-forest-deep disabled:opacity-50" disabled={!!busy} onClick={() => run("extend", "timer", { minutes: 5, extend: true })}>
+                      {t("+5 min")}
+                    </button>
+                  )}
+                </div>
+                <button className="btn btn-primary mt-4" disabled={!!busy || answered === 0 || (answered < d.members.length && !timeUp)} onClick={() => run("start", "start")}>
                   {busy === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {t("Find our {n} places", { n: 10 })}
                 </button>
-                {answered === 0 && <p className="meta mt-2">{t("At least one person needs to answer first.")}</p>}
+                {answered === 0 ? <p className="meta mt-2">{t("At least one person needs to answer first.")}</p>
+                  : answered < d.members.length && !timeUp && <p className="meta mt-2">{t("You can start early once everyone who joined has answered.")}</p>}
               </section>
             )}
             {!d.isHost && (
-              <p className="flex items-center gap-2 text-[15px] text-ink-soft"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> {t("Waiting for {name} to start discovery…", { name: d.host?.name || t("the host") })}</p>
+              <AnswerTimer deadline={d.answerDeadline} />
             )}
           </>
         )}

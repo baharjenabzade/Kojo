@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { batch, db } from "./db";
 import { CATEGORIES, categorize } from "./categories";
+import { searchArea } from "./area";
 import type { CategoryId, Place } from "./types";
 
 // Wikimedia and OSM ask automated clients for an identifying UA; keep it generic.
@@ -10,7 +11,8 @@ const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
-const OVERPASS_BUDGET_MS = 18_000;
+// A healthy server answers a city-area query in a few seconds; past this, fall back rather than keep people waiting.
+const OVERPASS_BUDGET_MS = 7_000;
 
 export const TEHRAN = { name: "Tehran", lat: 35.7006, lng: 51.4013 };
 
@@ -115,33 +117,66 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-/** Real places around a point, from OpenStreetMap. Cached for 12h per query. */
-export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: number; categories?: CategoryId[]; limit?: number }) {
-  const cats = opts.categories?.length ? CATEGORIES.filter((c) => opts.categories!.includes(c.id)) : CATEGORIES;
-  const r = Math.round(Math.min(Math.max(opts.radiusKm, 0.5), 15) * 1000);
-  const lat = opts.lat.toFixed(4);
-  const lng = opts.lng.toFixed(4);
-  const body = cats.flatMap((c) => c.osm.map((f) => `nwr${f}["name"](around:${r},${lat},${lng});`)).join("\n");
+const FRESH_MS = 3 * 24 * 3600_000; // places barely change; refetch after 3 days
+const STALE_MS = 60 * 24 * 3600_000; // older than that, still serve it while a refresh runs
+const FALLBACK_FRESH_MS = 3600_000; // a partial Nominatim answer: try Overpass again within the hour
+/** One in-flight fetch per area, so double clicks and parallel requests share it. */
+const inflight = new Map<string, Promise<Place[]>>();
+
+async function fetchArea(area: ReturnType<typeof searchArea>, centre: { lat: number; lng: number }, first: CategoryId[]) {
+  const cats = area.ids.length ? CATEGORIES.filter((c) => area.ids.includes(c.id)) : CATEGORIES;
+  const body = cats.flatMap((c) => c.osm.map((f) => `nwr${f}["name"](around:${area.radiusM},${area.lat},${area.lng});`)).join("\n");
   const query = `[out:json][timeout:25];(\n${body}\n);out center tags 600;`;
-  const key = "q:" + createHash("sha1").update(query).digest("hex");
-  let places = await cacheGet<Place[]>(key, 12 * 3600_000);
-  if (!places) {
-    const seen = new Set<string>();
-    let els: OsmElement[];
-    try {
-      els = await overpass(query);
-    } catch {
-      els = await nominatimArea(cats.map((c) => c.id), opts.lat, opts.lng, r / 1000);
-    }
-    places = els
-      .map(toPlace)
-      .filter((p): p is Place => !!p && !seen.has(p.id) && !!seen.add(p.id));
-    await cacheSetMany([[key, places], ...places.map((p): [string, Place] => ["p:" + p.id, p])]);
+  // Overpass is complete but often overloaded; if it hasn't answered in 2.5 s, start the Nominatim fallback alongside it.
+  const done = { v: false };
+  const fast = overpass(query).then((els) => ({ els, partial: false }));
+  const slow = new Promise<void>((r) => setTimeout(r, 2500)).then(() => {
+    if (done.v) throw new Error("not needed");
+    return nominatimArea(cats.map((c) => c.id), centre.lat, centre.lng, area.radiusM / 1000, first, done).then((els) => ({ els, partial: true }));
+  });
+  slow.catch(() => {}); // unused when Overpass wins
+  // Prefer Overpass whenever it succeeds; take the fallback only once Overpass has failed.
+  const { els, partial } = await fast.catch(() => slow).finally(() => (done.v = true));
+  const seen = new Set<string>();
+  const places = els.map(toPlace).filter((p): p is Place => !!p && !seen.has(p.id) && !!seen.add(p.id));
+  // A partial answer is stored as already a bit old, so the next visit after an hour retries Overpass.
+  const at = partial ? Date.now() - FRESH_MS + FALLBACK_FRESH_MS : Date.now();
+  await batch([
+    db.prepare("INSERT OR REPLACE INTO place_cache (key, json, fetched_at) VALUES (?, ?, ?)").bind(area.key, JSON.stringify(places), at),
+    ...places.map((p) => db.prepare("INSERT OR REPLACE INTO place_cache (key, json, fetched_at) VALUES (?, ?, ?)").bind("p:" + p.id, JSON.stringify(p), Date.now())),
+  ]);
+  return places;
+}
+
+function areaPlaces(area: ReturnType<typeof searchArea>, centre: { lat: number; lng: number }, first: CategoryId[] = []) {
+  let p = inflight.get(area.key);
+  if (!p) {
+    p = fetchArea(area, centre, first).finally(() => inflight.delete(area.key));
+    inflight.set(area.key, p);
   }
-  const center = { lat: opts.lat, lng: opts.lng };
+  return p;
+}
+
+/** Real places around a point, from OpenStreetMap. Served from a shared area cache; stale areas refresh in the background. */
+export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: number; categories?: CategoryId[]; limit?: number }) {
+  const centre = { lat: opts.lat, lng: opts.lng };
+  const area = searchArea(opts.lat, opts.lng, opts.radiusKm, opts.categories);
+  const row = (await db.prepare("SELECT json, fetched_at FROM place_cache WHERE key = ?").get(area.key)) as { json: string; fetched_at: number } | undefined;
+  const age = row ? Date.now() - row.fetched_at : Infinity;
+  let places: Place[];
+  if (row && age < STALE_MS) {
+    places = JSON.parse(row.json) as Place[];
+    // Old but usable: answer now, refresh for the next visitor.
+    // after() keeps the refresh alive on serverless once the response is sent.
+    if (age >= FRESH_MS) after(() => areaPlaces(area, centre).then(() => {}, () => {}));
+  } else {
+    places = await areaPlaces(area, centre, opts.categories);
+  }
+  const r = Math.min(Math.max(opts.radiusKm, 0.5), 15);
   return places
     .filter((p) => !opts.categories?.length || opts.categories.includes(p.category))
-    .map((p) => ({ ...p, distanceKm: distanceKm(center, p) }))
+    .map((p) => ({ ...p, distanceKm: distanceKm(centre, p) }))
+    .filter((p) => p.distanceKm <= r)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, opts.limit ?? 300);
 }
@@ -287,16 +322,24 @@ async function nominatim(url: string): Promise<NomRow[]> {
   return (await res.json()) as NomRow[];
 }
 
-async function nominatimArea(cats: CategoryId[], lat: number, lng: number, radiusKm: number): Promise<OsmElement[]> {
+/** Nominatim allows 1 request a second, so ask for the likeliest terms first and stop at the budget. */
+const TERM_ORDER: CategoryId[] = ["cafe", "restaurant", "outdoors", "culture", "gems", "entertainment", "games", "amusement"];
+const NOMINATIM_BUDGET_MS = 8000;
+
+async function nominatimArea(cats: CategoryId[], lat: number, lng: number, radiusKm: number, first: CategoryId[] = [], cancel?: { v: boolean }): Promise<OsmElement[]> {
+  const started = Date.now();
   const dLat = radiusKm / 111;
   const dLng = radiusKm / (111 * Math.cos((lat * Math.PI) / 180));
   const box = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((v) => v.toFixed(3)).join(",");
   const out: OsmElement[] = [];
   let failures = 0;
-  for (const term of cats.flatMap((c) => TERMS[c])) {
+  const order = [...new Set([...first, ...TERM_ORDER])].filter((c) => cats.includes(c));
+  for (const term of order.flatMap((c) => TERMS[c])) {
     const key = `n:${term}:${box}`;
     let rows = await cacheGet<NomRow[]>(key, 24 * 3600_000);
     if (!rows) {
+      // Out of time (or Overpass answered): return what we have; a partial area is retried within the hour.
+      if (cancel?.v || Date.now() - started > NOMINATIM_BUDGET_MS) break;
       try {
         rows = await nominatim(
           `https://nominatim.openstreetmap.org/search?amenity=${encodeURIComponent(term)}&viewbox=${box}&bounded=1&format=jsonv2&extratags=1&addressdetails=1&limit=40&accept-language=en`,

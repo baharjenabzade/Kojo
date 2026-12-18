@@ -35,6 +35,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html suppressHydrationWarning lang={lang} dir={dirOf(lang)} className={`${bricolage.variable} ${figtree.variable} ${lalezar.variable} ${vazir.variable}`}>
       <body className="min-h-dvh">
+        {/* Map tiles come from here; opening the connection early saves a round trip. */}
+        <link rel="preconnect" href="https://tile.openstreetmap.org" />
         <Intro word={translate(lang, "kojo?")} />
         <LangProvider lang={lang}>{children}</LangProvider>
       </body>

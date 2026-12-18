@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import L from "leaflet";
 import { CategoryIcon } from "./CategoryIcon";
 import { useT } from "./Lang";
 import type { Place } from "@/lib/types";
+import { CATEGORIES } from "@/lib/categories";
 import { placeName } from "@/lib/i18n";
 
 type Props = {
@@ -19,14 +19,15 @@ type Props = {
 };
 
 const iconCache = new Map<string, L.DivIcon>();
-function icon(p: Place, active: boolean) {
+/** Marker icons reuse the SVG that MapView renders into its hidden sprite (no react-dom/server in the bundle). */
+function icon(p: Place, active: boolean, sprite: HTMLElement | null) {
   const key = p.category + active;
   if (!iconCache.has(key))
     iconCache.set(
       key,
       L.divIcon({
         className: "",
-        html: `<div class="kojo-marker" data-active="${active}">${renderToStaticMarkup(<CategoryIcon id={p.category} width={17} height={17} />)}</div>`,
+        html: `<div class="kojo-marker" data-active="${active}">${sprite?.querySelector(`[data-cat="${p.category}"]`)?.innerHTML ?? ""}</div>`,
         iconSize: [34, 34],
         iconAnchor: [5, 34],
       }),
@@ -38,6 +39,7 @@ function icon(p: Place, active: boolean) {
 export default function MapView({ center, places, selected, onSelect, radiusKm, zoom = 14, interactive = true, onMoveEnd }: Props) {
   const t = useT();
   const el = useRef<HTMLDivElement>(null);
+  const sprite = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const circle = useRef<L.Circle | null>(null);
@@ -47,7 +49,8 @@ export default function MapView({ center, places, selected, onSelect, radiusKm, 
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { zoomControl: interactive, scrollWheelZoom: interactive, dragging: interactive, attributionControl: true }).setView([center.lat, center.lng], zoom);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    // One host (OSM's current advice). CARTO's faster 512px tiles now need an API key, so OSM stays.
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);
@@ -78,7 +81,7 @@ export default function MapView({ center, places, selected, onSelect, radiusKm, 
     if (!g) return;
     g.clearLayers();
     for (const p of places) {
-      const mk = L.marker([p.lat, p.lng], { icon: icon(p, p.id === selected), title: placeName(p, t.lang), keyboard: true, zIndexOffset: p.id === selected ? 1000 : 0 });
+      const mk = L.marker([p.lat, p.lng], { icon: icon(p, p.id === selected, sprite.current), title: placeName(p, t.lang), keyboard: true, zIndexOffset: p.id === selected ? 1000 : 0 });
       mk.on("click", () => onSelect?.(p.id));
       mk.addTo(g);
     }
@@ -89,5 +92,12 @@ export default function MapView({ center, places, selected, onSelect, radiusKm, 
     if (p && map.current && !map.current.getBounds().pad(-0.15).contains([p.lat, p.lng])) map.current.panTo([p.lat, p.lng]);
   }, [selected, places]);
 
-  return <div ref={el} className="h-full w-full" role="application" aria-label={t("Map of places")} />;
+  return (
+    <>
+      <div ref={el} className="h-full w-full" role="application" aria-label={t("Map of places")} />
+      <div ref={sprite} hidden aria-hidden="true">
+        {CATEGORIES.map((c) => <span key={c.id} data-cat={c.id}><CategoryIcon id={c.id} width={17} height={17} /></span>)}
+      </div>
+    </>
+  );
 }

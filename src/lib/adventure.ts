@@ -26,6 +26,8 @@ export type AdventureRow = {
   winner: string | null;
   winner_note: string | null;
   error: string | null;
+  /** When the answer window closes (ms). Set by the first answer; null until then. */
+  answer_deadline: number | null;
   created_at: number;
 };
 
@@ -76,10 +78,56 @@ export async function join(adv: AdventureRow, user: User) {
   ]);
 }
 
+/** How long the group gets to answer, counted from the first answer. */
+export const ANSWER_WINDOW_MS = 10 * 60_000;
+
 export async function savePrefs(adv: AdventureRow, user: User, prefs: Prefs, done: boolean) {
   const wasDone = ((await db.prepare("SELECT prefs_done FROM members WHERE adventure_id = ? AND user_id = ?").get(adv.id, user.id)) as { prefs_done: number } | undefined)?.prefs_done;
   await db.prepare("UPDATE members SET prefs = ?, prefs_done = MAX(prefs_done, ?) WHERE adventure_id = ? AND user_id = ?").run(JSON.stringify(prefs), done ? 1 : 0, adv.id, user.id);
-  if (done && !wasDone) await logEvent(adv.id, user.id, "prefs", ev("{name} shared their preferences", { name: nameOf(user) }));
+  if (done && !wasDone) {
+    await logEvent(adv.id, user.id, "prefs", ev("{name} shared their preferences", { name: nameOf(user) }));
+    // The first answer opens the answer window for everyone else.
+    if (adv.status === "lobby" && adv.answer_deadline == null) {
+      const at = Date.now() + ANSWER_WINDOW_MS;
+      await db.prepare("UPDATE adventures SET answer_deadline = ? WHERE id = ? AND answer_deadline IS NULL").run(at, adv.id);
+      adv = { ...adv, answer_deadline: at };
+    }
+    await maybeAutoStart(adv);
+  }
+}
+
+/** Answer-time choices the host can pick, in minutes. */
+export const TIMER_CHOICES = [5, 10, 15, 30, 60] as const;
+const MAX_WINDOW_MS = 2 * 60 * 60_000;
+
+/** The host sets the answer timer to a fresh length, or adds time to the one running. */
+export async function setAnswerTimer(adv: AdventureRow, user: User, minutes: number, extend: boolean) {
+  if (adv.host_id !== user.id) throw new Error("Only the host can change the timer.");
+  if (adv.status !== "lobby") throw new Error("Discovery has already started.");
+  if (!(TIMER_CHOICES as readonly number[]).includes(minutes)) throw new Error("Pick one of the timer lengths.");
+  const now = Date.now();
+  const from = extend && adv.answer_deadline != null ? Math.max(now, adv.answer_deadline) : now;
+  const at = Math.min(from + minutes * 60_000, now + MAX_WINDOW_MS);
+  await db.prepare("UPDATE adventures SET answer_deadline = ? WHERE id = ?").run(at, adv.id);
+  await logEvent(adv.id, user.id, "timer", ev(extend ? "{name} added {n} minutes to answer" : "{name} set {n} minutes to answer", { name: nameOf(user), n: minutes }));
+}
+
+/** Answer counts for the lobby: who has joined, who has answered. */
+async function answerCounts(advId: number) {
+  return (await db.prepare("SELECT COUNT(*) joined, COALESCE(SUM(prefs_done), 0) answered FROM members WHERE adventure_id = ?").get(advId)) as { joined: number; answered: number };
+}
+
+/**
+ * Starts discovery on its own once the whole group has answered or the answer window has run out.
+ * Called from reads too, so it fires without anyone pressing a button. Safe to call often.
+ */
+export async function maybeAutoStart(adv: AdventureRow) {
+  // After a failed try, leave the retry to the host instead of looping on every read.
+  if (adv.status !== "lobby" || adv.answer_deadline == null || adv.error) return false;
+  const { answered } = await answerCounts(adv.id);
+  if (!answered) return false;
+  if (answered < adv.group_size && Date.now() < adv.answer_deadline) return false;
+  return beginDiscovery(adv, null);
 }
 
 async function recsFor(advId: number, round: number): Promise<Rec[]> {
@@ -91,13 +139,27 @@ async function recsFor(advId: number, round: number): Promise<Rec[]> {
 export async function startDiscovery(adv: AdventureRow, user: User) {
   if (adv.host_id !== user.id) throw new Error("Only the host can start discovery.");
   if (adv.status !== "lobby" && !(adv.status === "done" && !adv.winner)) throw new Error("Discovery has already started.");
+  // In the lobby, wait for everyone who joined, unless the answer window has closed.
+  if (adv.status === "lobby") {
+    const { joined, answered } = await answerCounts(adv.id);
+    if (answered < joined && (adv.answer_deadline == null || Date.now() < adv.answer_deadline))
+      throw new Error("Give everyone a chance to answer first. Kojo starts on its own when the timer ends.");
+  }
+  if (!(await beginDiscovery(adv, user.id))) throw new Error("Discovery has already started.");
+}
+
+/** Claims the adventure (only one caller wins) and runs discovery in the background. */
+async function beginDiscovery(adv: AdventureRow, actorId: string | null) {
   const ready = (await db.prepare("SELECT user_id, prefs FROM members WHERE adventure_id = ? AND prefs_done = 1").all(adv.id)) as { user_id: string; prefs: string }[];
   if (!ready.length) throw new Error("At least one person needs to share preferences first.");
+  const claim = await db
+    .prepare("UPDATE adventures SET status = 'generating', round = 1, winner = NULL, winner_note = NULL, error = NULL WHERE id = ? AND status = ?")
+    .run(adv.id, adv.status);
+  if (!claim.rowsAffected) return false;
   await batch([
     db.prepare("DELETE FROM recs WHERE adventure_id = ?").bind(adv.id),
     db.prepare("DELETE FROM votes WHERE adventure_id = ?").bind(adv.id),
-    db.prepare("UPDATE adventures SET status = 'generating', round = 1, winner = NULL, winner_note = NULL, error = NULL WHERE id = ?").bind(adv.id),
-    eventStmt(adv.id, user.id, "discovery", ev("Kojo is exploring the city for your group")),
+    eventStmt(adv.id, actorId, "discovery", ev("Kojo is exploring the city for your group")),
   ]);
   const pinned = ((await db.prepare("SELECT place FROM pins WHERE adventure_id = ?").all(adv.id)) as { place: string }[]).map((r) => JSON.parse(r.place) as Place);
   const taste = await groupTaste(adv.id, ready.map((r) => r.user_id));
@@ -128,6 +190,7 @@ export async function startDiscovery(adv: AdventureRow, user: User) {
       ]);
     }
   });
+  return true;
 }
 
 /** What these people liked, passed and saved before, excluding this adventure. */
@@ -318,6 +381,7 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     date: adv.date,
     time: adv.time,
     groupSize: adv.group_size,
+    answerDeadline: adv.answer_deadline,
     initialPref: adv.initial_pref,
     status: adv.status,
     round: adv.round,
