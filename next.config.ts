@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  images: { formats: ["image/avif", "image/webp"] },
+  images: { formats: ["image/avif", "image/webp"], qualities: [75, 90] }, // 90 keeps the illustrations crisp
   // Baseline browser protections on every page and API response.
   async headers() {
     return [

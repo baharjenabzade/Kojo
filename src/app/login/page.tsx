@@ -40,9 +40,9 @@ function Form() {
     <div className="sheet grid overflow-hidden lg:grid-cols-12">
       <div className="relative hidden min-h-[600px] lg:col-span-5 lg:block">
         {signup ? (
-          <Image key="up" src={crosswalk} alt={t("Illustration of people crossing a striped orange crosswalk, seen from above")} fill unoptimized placeholder="blur" sizes="40vw" className="object-cover object-[50%_45%]" />
+          <Image key="up" src={crosswalk} alt={t("Illustration of people crossing a striped orange crosswalk, seen from above")} fill quality={90} placeholder="blur" sizes="40vw" className="object-cover object-[50%_45%]" />
         ) : (
-          <Image key="in" src={shoes} alt={t("Illustration of friends' colourful shoes in a circle on a patterned tile floor")} fill unoptimized placeholder="blur" sizes="40vw" className="object-cover" />
+          <Image key="in" src={shoes} alt={t("Illustration of friends' colourful shoes in a circle on a patterned tile floor")} fill quality={90} placeholder="blur" sizes="40vw" className="object-cover" />
         )}
       </div>
       <div className="p-6 sm:p-10 lg:col-span-7 lg:p-12">

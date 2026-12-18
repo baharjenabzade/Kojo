@@ -52,7 +52,7 @@ export function HeroVoteDemo() {
       <div className="hero-pop absolute -bottom-10 left-4 w-[min(260px,62%)] sm:left-[-28px]">
       <motion.div style={{ rotate, x }} className="rounded-[22px] bg-sheet p-2.5 shadow-[var(--shadow-float)]">
         <div className="relative overflow-hidden rounded-[16px]">
-          <Image src={streetCorner} alt="" unoptimized className="aspect-[4/3] h-auto w-full object-cover object-[58%_70%]" />
+          <Image src={streetCorner} alt="" quality={90} sizes="260px" className="aspect-[4/3] h-auto w-full object-cover object-[58%_70%]" />
           <span className="absolute left-2 top-2 rounded-lg bg-sheet/90 px-2 py-0.5 text-[12px] font-bold text-pine tabular">{t("{a} / {b}", { a: card, b: 10 })}</span>
           <motion.span
             style={{ opacity: stamp }}

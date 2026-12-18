@@ -272,7 +272,7 @@ export function CrowdHero({ className = "" }: { className?: string }) {
       <div className="bg" aria-hidden="true">
         <i className="b1" /><i className="b2" /><i className="b3" /><i className="b4" />
         {/* The street the crowd walks along: an illustrated street, faded in from the top. */}
-        <Image src={street} alt="" unoptimized placeholder="blur" sizes="100vw" className="scene" />
+        <Image src={street} alt="" quality={90} placeholder="blur" sizes="100vw" className="scene" />
         <div className="dome" />
         <svg className="grain"><filter id="rch-n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves={2} stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter><rect width="100%" height="100%" filter="url(#rch-n)" /></svg>
       </div>

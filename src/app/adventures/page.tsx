@@ -35,7 +35,7 @@ export default async function Adventures({ searchParams }: { searchParams: Promi
       <div className="sheet p-3 sm:p-5">
         {/* Banner: a watercolor street drifting slowly behind the title. */}
         <header className="relative overflow-hidden rounded-[28px] bg-pine">
-          <Image src={alley} alt="" fill priority unoptimized placeholder="blur" sizes="100vw" className="join-drift object-cover object-[50%_45%]" />
+          <Image src={alley} alt="" fill priority quality={90} placeholder="blur" sizes="100vw" className="join-drift object-cover object-[50%_45%]" />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(20_24_34/0.78)_0%,rgb(20_24_34/0.35)_55%,rgb(20_24_34/0.05)_100%)] rtl:bg-[linear-gradient(270deg,rgb(20_24_34/0.78)_0%,rgb(20_24_34/0.35)_55%,rgb(20_24_34/0.05)_100%)]" aria-hidden="true" />
           <div className="relative flex min-h-56 flex-col justify-between gap-6 p-5 sm:min-h-64 sm:p-8">
             <div className="flex flex-wrap justify-end gap-2">

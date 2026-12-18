@@ -52,7 +52,7 @@ export default async function Dashboard() {
         {/* Upper-left: the city, illustrated */}
         <section aria-labelledby="city-h" className="relative lg:col-span-7">
           <div className="relative min-h-[340px] overflow-hidden rounded-[var(--radius-panel)] sm:min-h-[400px] lg:h-full">
-            <Image src={rooftops} alt="" fill priority unoptimized placeholder="blur" sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover object-[50%_35%]" />
+            <Image src={rooftops} alt="" fill priority quality={90} placeholder="blur" sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover object-[50%_35%]" />
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(20_24_34/0.72)_0%,rgb(20_24_34/0.25)_38%,rgb(20_24_34/0)_60%)]" aria-hidden="true" />
             <div className="relative flex items-start justify-between gap-4 p-5 sm:p-7">
               <div>

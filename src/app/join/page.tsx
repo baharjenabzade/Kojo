@@ -66,7 +66,7 @@ export default function JoinPage() {
       <div className="sheet grid overflow-hidden lg:grid-cols-12">
         {/* The café drifts slowly; a group pass floats over it and fills in as you type. */}
         <div className="relative hidden min-h-[580px] overflow-hidden lg:col-span-5 lg:block">
-          <Image src={sunnyCafe} alt={t("Illustration of a sunny café with orange walls, big windows, plants and laid tables")} fill unoptimized placeholder="blur" sizes="(min-width: 1024px) 40vw, 100vw" className="join-drift object-cover object-[50%_60%]" />
+          <Image src={sunnyCafe} alt={t("Illustration of a sunny café with orange walls, big windows, plants and laid tables")} fill quality={90} placeholder="blur" sizes="(min-width: 1024px) 40vw, 100vw" className="join-drift object-cover object-[50%_60%]" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(20_24_34/0)_45%,rgb(20_24_34/0.45))]" aria-hidden="true" />
           {/* Admit-one ticket that fills in as the code is typed; the texture is a live dithering shader. Ticket layout is LTR by design. */}
           <div dir="ltr" className={`join-pass absolute bottom-6 end-6 -rotate-3 drop-shadow-[0_18px_30px_rgb(20_24_34/0.35)] ${shake ? "join-shake" : full && !torn ? "join-stamp" : ""}`} aria-hidden="true">
