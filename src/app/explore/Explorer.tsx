@@ -73,7 +73,7 @@ export function Explorer({ initialCity }: { initialCity: string }) {
     let live = true;
     setPlaces(null);
     setError("");
-    const qs = new URLSearchParams({ lat: String(area.lat), lng: String(area.lng), radius: String(radius), cats: cats.join(","), limit: "120", images: "16" });
+    const qs = new URLSearchParams({ lat: String(area.lat), lng: String(area.lng), radius: String(radius), cats: cats.join(","), limit: "300", images: "16" });
     if (openOnly) qs.set("open", "1");
     if (photosOnly) qs.set("photos", "1");
     api<{ places: CardPlace[] }>(`/api/places?${qs}`)

@@ -32,7 +32,7 @@ export const fmtKm = (km: number, lang: Lang) => translate(lang, "{n} km", { n: 
 export const placeName = (p: Pick<Place, "name" | "nameLocal">, lang: Lang) => (lang === "fa" ? p.nameLocal || p.name : p.name);
 
 const KINDS: Record<string, string> = {
-  café: "کافه", restaurant: "رستوران", "board game café": "کافه بردگیم", games: "فروشگاه بازی", amusement_arcade: "مرکز بازی",
+  café: "کافه", restaurant: "رستوران", "fast food": "فست‌فود", "board game café": "کافه بردگیم", games: "فروشگاه بازی", amusement_arcade: "مرکز بازی",
   escape_game: "اتاق فرار", "theme park": "شهربازی", zoo: "باغ‌وحش", aquarium: "آکواریوم", "water park": "پارک آبی",
   museum: "موزه", gallery: "گالری", "arts centre": "مرکز هنری", theatre: "تئاتر", park: "پارک", garden: "باغ",
   "nature reserve": "منطقه‌ی حفاظت‌شده", cinema: "سینما", bowling: "بولینگ", "sports centre": "مجموعه‌ی ورزشی",

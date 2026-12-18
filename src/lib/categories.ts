@@ -10,7 +10,7 @@ export type Category = {
 
 export const CATEGORIES: Category[] = [
   { id: "cafe", label: "Cafés & brunch", short: "Cafés", osm: ['["amenity"="cafe"]'] },
-  { id: "restaurant", label: "Restaurants", short: "Food", osm: ['["amenity"="restaurant"]'] },
+  { id: "restaurant", label: "Restaurants", short: "Food", osm: ['["amenity"="restaurant"]', '["amenity"="fast_food"]'] },
   {
     id: "games",
     label: "Board games & play",
@@ -66,6 +66,7 @@ export function categorize(tags: Record<string, string>): { category: CategoryId
     return { category: "games", kind: t.shop || t.leisure };
   if (t.amenity === "cafe" && /board|game|بازی|بردگیم/i.test(name)) return { category: "games", kind: "board game café" };
   if (t.amenity === "cafe") return { category: "cafe", kind: "café" };
+  if (t.amenity === "fast_food") return { category: "restaurant", kind: "fast food" };
   if (t.amenity === "restaurant") return { category: "restaurant", kind: t.cuisine ? `${t.cuisine.split(";")[0].replace(/_/g, " ")} restaurant` : "restaurant" };
   if (["theme_park", "zoo", "aquarium"].includes(t.tourism)) return { category: "amusement", kind: t.tourism.replace("_", " ") };
   if (t.leisure === "water_park") return { category: "amusement", kind: "water park" };

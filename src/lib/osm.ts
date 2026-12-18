@@ -280,7 +280,7 @@ export async function geocode(q: string, lang: "fa" | "en" = "en"): Promise<GeoR
 
 const TERMS: Record<CategoryId, string[]> = {
   cafe: ["cafe"],
-  restaurant: ["restaurant"],
+  restaurant: ["restaurant", "fast_food"],
   games: ["board game", "escape room", "arcade"],
   amusement: ["theme_park", "zoo", "water_park"],
   culture: ["museum", "gallery", "theatre"],
