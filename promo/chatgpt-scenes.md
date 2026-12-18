@@ -82,4 +82,4 @@ Format: square 1:1, 1080 × 1080. The full film runs about 18 seconds.
 
 - AI image tools often misspell text. If a word comes out wrong, ask ChatGPT for the image **without any text**. Then add the words yourself in a video editor such as CapCut or Canva, using the font **Bricolage Grotesque**.
 - ChatGPT draws its own version of the kojo logo. For the ending, use the real logo from `public/icon.svg`, or take the last frame of `kojo-promo.mp4`.
-- For a Farsi version, ask: *"Same scene, but replace the words with Farsi: کجو؟ / کافه‌ها / پارک‌ها / بازی‌های رومیزی / تصمیم گرفتیم."* Then check the Farsi text by eye, because the tools often break Persian lettering.
+- For a Farsi version, ask: *"Same scene, but replace the words with Farsi: کوجو؟ / کافه‌ها / پارک‌ها / بازی‌های رومیزی / تصمیم گرفتیم."* Then check the Farsi text by eye, because the tools often break Persian lettering.

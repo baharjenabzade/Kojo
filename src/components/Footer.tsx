@@ -38,10 +38,10 @@ export function Footer() {
       headline={[t("Less debating."), t("More exploring.")]}
       intro={t("kojo helps your group pick somewhere everyone actually wants to go. Start an adventure, share the code, swipe on real places nearby, and let the votes decide.")}
       photos={[
-        { src: "/art/sunny-cafe.webp", alt: t("A sunny café table") },
-        { src: "/art/street-corner.webp", alt: t("A street corner in the city"), position: "58% 70%" },
-        { src: "/art/friends-circle.webp", alt: t("Friends together") },
-        { src: "/art/puzzle-hands.webp", alt: t("Hands around a board game") },
+        { src: "/art/foot-subway.webp", alt: t("Someone on a train, checking the plan") },
+        { src: "/art/foot-jogger.webp", alt: t("A runner and her dog out in the city") },
+        { src: "/art/foot-tent.webp", alt: t("Friends in a blanket tent, picking a place") },
+        { src: "/art/foot-backpack.webp", alt: t("A hiker following directions on his phone") },
       ]}
       note={[t("kojo?"), t("Shirazi for “where?”"), t("Lift me, there's"), t("a plan for you")]}
       sketch={[t("café"), t("park"), t("swipe"), t("let's go →")]}
