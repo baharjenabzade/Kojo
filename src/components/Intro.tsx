@@ -1,3 +1,4 @@
+import { Heart } from "lucide-react";
 import { Mark } from "./Logo";
 
 /**
@@ -15,7 +16,12 @@ export function Intro({ word }: { word: string }) {
       />
       <div className="kj-intro" aria-hidden="true">
         <div className="flex flex-col items-center">
-          <Mark size={120} light animate="intro" />
+          {/* One card is passed, the next is liked, and the liked one becomes the pin: the place is chosen. */}
+          <div className="kj-stage">
+            <span className="kj-card kj-card-b"><Heart className="kj-heart" fill="currentColor" strokeWidth={0} /></span>
+            <span className="kj-card kj-card-a" />
+            <span className="kj-logo"><Mark size={120} light animate="intro" /></span>
+          </div>
           <span className="kj-intro-word display mt-4 text-[44px] font-semibold leading-none text-white">{word}</span>
         </div>
       </div>

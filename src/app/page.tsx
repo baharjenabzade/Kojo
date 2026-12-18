@@ -6,6 +6,7 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { CATEGORIES } from "@/lib/categories";
 import courtyard from "../../public/art/courtyard-cafe.webp";
 import friendsCircle from "../../public/art/friends-circle.webp";
+import swirl from "../../public/art/swirl.webp";
 import catCafe from "../../public/art/cats/cafe.webp";
 import catRestaurant from "../../public/art/cats/restaurant.webp";
 import catGames from "../../public/art/cats/games.webp";
@@ -134,7 +135,9 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="how" className="relative overflow-hidden bg-sheet py-20 sm:py-24">
+        <section aria-labelledby="how" className="relative isolate overflow-hidden bg-sheet py-20 sm:py-24">
+          {/* Winding streets drawn as coloured lines, in the open corner beside the heading. */}
+          <Image src={swirl} alt="" aria-hidden="true" sizes="(min-width: 1024px) 560px, 60vw" className="pointer-events-none absolute -end-10 -top-16 -z-10 w-[min(560px,60vw)] select-none rtl:-scale-x-100 sm:-end-4" />
           <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
             <h2 id="how" className="display max-w-xl text-[clamp(2.2rem,4.6vw,3.6rem)] font-bold leading-[1.02] text-pine">
               {t("Less debating.")}{" "}
@@ -148,19 +151,6 @@ export default async function Landing() {
             </h2>
             {/* Steps as tilted, coloured cards, like notes pinned on a board. They straighten and lift on hover. */}
             <div className="relative mt-14">
-            {/* A dashed route that winds behind the cards from step one to the outing, like a path on a map. Flipped for right-to-left. */}
-            <svg className="how-route pointer-events-none absolute -inset-x-6 -top-10 hidden h-auto w-[calc(100%+3rem)] text-forest lg:block rtl:-scale-x-100" viewBox="0 0 1300 400" fill="none" aria-hidden="true">
-              <defs>
-                {/* Rounded arrowhead that follows the line's direction at its end. */}
-                <marker id="how-arrow" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="5" markerHeight="5" orient="auto" markerUnits="strokeWidth">
-                  <path d="M2 1.5 10.5 6 2 10.5 4 6Z" fill="currentColor" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-                </marker>
-              </defs>
-              {/* Start pin */}
-              <circle cx="40" cy="18" r="9" fill="var(--color-sheet)" stroke="currentColor" strokeWidth="3.5" />
-              <circle cx="40" cy="18" r="3.5" fill="currentColor" />
-              <path className="how-route-line" d="M40 30C16 112 44 172 330 160c130-6 40-92 330-60 160 18 220 150 320 115 100-33 170 85 250 150" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.5 14" markerEnd="url(#how-arrow)" />
-            </svg>
             <ol className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
               {STEPS.map(({ icon: I, title, body, tone }, i) => (
                 <li

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>kojo promo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,800&display=block" rel="stylesheet" />
+<style>
+  html, body { margin: 0; height: 100%; background: #1f2430; display: grid; place-items: center; }
+  canvas { width: min(100vw, 100vh); height: min(100vw, 100vh); display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1080"></canvas>
+<script>
+// kojo promo, 18.5 s square. Ink-line friends act out short scenes while the word under them changes.
+// Open the file to watch it loop. Add ?rec to record kojo-promo.mp4 (Chrome). Add ?t=4.2 to freeze a frame.
+const W = 1080, H = 1080, DUR = 18.5, G = 740; // G = ground line
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const C = { bg: "#fbfaf7", ink: "#1f2430", soft: "#676d78", coral: "#f2653f", coralDeep: "#c4441f", blue: "#3b6fb6", yellow: "#f6c945", go: "#1f8f55", white: "#ffffff" };
+const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
+
+const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const p = (t, a, b) => cl((t - a) / (b - a));
+const lerp = (a, b, x) => a + (b - a) * x;
+const out = x => 1 - Math.pow(1 - x, 3);
+const io = x => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = x => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+// hand-drawn feel: drawings update 12 times a second and wobble a little each time
+let BOIL = 0;
+function boil(k) { const n = BOIL * 7.3 + k * 13.7; ctx.translate((hash(n) - 0.5) * 3, (hash(n + 1) - 0.5) * 3); ctx.rotate((hash(n + 2) - 0.5) * 0.008); }
+
+function path(pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); }
+function fs(fill, lw = 5) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = C.ink; ctx.lineWidth = lw; ctx.stroke(); }
+function limb(pts, w, fill) { ctx.lineCap = "round"; ctx.lineJoin = "round"; path(pts); ctx.strokeStyle = C.ink; ctx.lineWidth = w + 10; ctx.stroke(); if (fill !== C.ink) { ctx.strokeStyle = fill; ctx.lineWidth = w; ctx.stroke(); } }
+function rrp(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+function line(x1, y1, x2, y2, lw = 5, col = C.ink) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function text(s, x, y, size, color, weight = 800, alpha = 1) {
+  if (alpha <= 0) return; ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, x, y); ctx.restore();
+}
+
+// ---------- people ----------
+// arm: a = upper-arm angle from hanging (positive swings away from the body), e = elbow bend added to it
+function arm(sx, sy, a, e, sleeve, side, hold) {
+  const L = 82, ex = sx + side * Math.sin(a) * L, ey = sy + Math.cos(a) * L, b = a + e;
+  const hx = ex + side * Math.sin(b) * L, hy = ey + Math.cos(b) * L;
+  limb([[sx, sy], [ex, ey], [hx, hy]], 7, sleeve);
+  if (hold) hold(hx, hy);
+  circ(hx, hy, 7.5); fs(C.white, 3.5);
+  return [hx, hy];
+}
+// simple, tall ink figures: tiny head, dot eyes, thin limbs
+function person(o) {
+  const g = o.kind === "girl";
+  ctx.save(); ctx.translate(o.x, o.y); boil(g ? 1 : 2); ctx.scale(o.s || 1, o.s || 1); ctx.rotate(o.lean || 0);
+  const sp = o.spread || 0;
+  // legs and feet
+  for (const sd of [-1, 1]) {
+    limb([[sd * 14, -205], [sd * (16 + sp), -8]], 7, g ? C.white : C.white);
+    ctx.beginPath(); ctx.ellipse(sd * (22 + sp), -5, 16, 6, 0, 0, Math.PI * 2); ctx.fillStyle = C.ink; ctx.fill();
+  }
+  // body
+  if (g) { // long coat, coral scarf
+    ctx.beginPath(); ctx.moveTo(-24, -372); ctx.lineTo(24, -372); ctx.lineTo(52, -150); ctx.lineTo(-52, -150); ctx.closePath(); fs(C.white, 3.5);
+    line(0, -360, 0, -152, 3); line(-14, -250, -14, -250, 6); line(14, -250, 14, -250, 6);
+    rrp(-22, -380, 44, 16, 8); fs(C.coral, 3); limb([[12, -368], [18, -318]], 6, C.coral);
+  } else { // dark sweater, light trousers
+    rrp(-30, -374, 60, 176, [18, 18, 6, 6]); fs(C.ink, 3.5);
+    line(-30, -206, 30, -206, 3, C.white);
+  }
+  const sleeve = g ? C.white : C.ink;
+  const hl = arm(-28, -364, o.aL ?? 0.06, o.eL ?? 0.06, sleeve, -1, o.holdL);
+  const hr = arm(28, -364, o.aR ?? 0.06, o.eR ?? 0.06, sleeve, 1, o.holdR);
+  // head
+  ctx.save(); ctx.translate(0, -378); ctx.rotate(o.tilt || 0);
+  limb([[0, 2], [0, -12]], 5, C.white);
+  if (g) { ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(24, -52); ctx.quadraticCurveTo(46, -30, 36, 4); ctx.stroke(); } // ponytail
+  circ(0, -40, 30); fs(C.white, 3.5);
+  ctx.fillStyle = C.ink; ctx.beginPath();
+  if (g) { ctx.arc(0, -40, 31, Math.PI * 0.95, Math.PI * 2.05); ctx.quadraticCurveTo(-4, -58, -31, -34); }
+  else { ctx.arc(0, -40, 31, Math.PI * 1.0, Math.PI * 2.0); ctx.lineTo(31, -46); ctx.quadraticCurveTo(-6, -66, -26, -46); }
+  ctx.closePath(); ctx.fill();
+  const lx = (o.look || 0) * 6;
+  for (const ex of [-10, 10]) { if (o.blink) line(ex + lx - 4, -36, ex + lx + 4, -36, 3); else { circ(ex + lx, -36, 3.4); ctx.fill(); } }
+  if (o.mouth > 0) { ctx.beginPath(); ctx.ellipse(lx, -23, 6, 2 + 5 * o.mouth, 0, 0, Math.PI); ctx.fill(); }
+  else { ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, -28, 6, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke(); }
+  ctx.restore();
+  ctx.restore();
+  const s = o.s || 1; return { hl: [o.x + hl[0] * s, o.y + hl[1] * s], hr: [o.x + hr[0] * s, o.y + hr[1] * s] };
+}
+function floor(x, w = 110) { ctx.save(); boil(9 + x); line(x - w, G + 2, x + w, G + 2, 4); ctx.restore(); }
+
+// ---------- props ----------
+function bubble(x, y, label, sc, tail, size = 56) {
+  if (sc <= 0) return;
+  ctx.save(); ctx.translate(x, y); boil(5); ctx.scale(sc, sc);
+  ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(label).width + 70, h = size + 44;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h / 2); ctx.moveTo(tail - 16, h / 2); ctx.lineTo(tail - 4, h / 2 + 30); ctx.lineTo(tail + 14, h / 2);
+  fs(C.white); text(label, 0, 3, size, C.ink); ctx.restore();
+}
+function heart(x, y, s, col = C.coral) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath(); ctx.moveTo(0, 12);
+  ctx.bezierCurveTo(-30, -8, -18, -34, 0, -18); ctx.bezierCurveTo(18, -34, 30, -8, 0, 12); fs(col, 4); ctx.restore();
+}
+function cup(x, y, s = 1) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath(); ctx.moveTo(-18, -20); ctx.lineTo(18, -20); ctx.lineTo(14, 16); ctx.lineTo(-14, 16); ctx.closePath(); fs(C.white, 4);
+  ctx.beginPath(); ctx.arc(20, -4, 8, -Math.PI / 2, Math.PI / 2); ctx.strokeStyle = C.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+function steam(x, y, u) { ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+  for (let i = 0; i < 2; i++) { const ph = (u * 1.4 + i * 0.5) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); ctx.beginPath();
+    const bx = x - 6 + i * 12, by = y - ph * 40; ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + 8, by - 10, bx, by - 20); ctx.quadraticCurveTo(bx - 8, by - 30, bx, by - 40); ctx.stroke(); } ctx.restore(); }
+function phone(x, y, rot = 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); rrp(-30, -50, 60, 100, 12); fs(C.white, 5); rrp(-20, -38, 40, 64, 6); ctx.fillStyle = C.coral; ctx.fill(); heart(0, -2, 0.55, C.white); ctx.restore(); }
+function die(x, y, rot, face) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); rrp(-34, -34, 68, 68, 14); fs(C.white);
+  const D = { 1: [[0, 0]], 3: [[-15, -15], [0, 0], [15, 15]], 5: [[-15, -15], [15, 15], [0, 0], [15, -15], [-15, 15]], 6: [[-15, -17], [-15, 0], [-15, 17], [15, -17], [15, 0], [15, 17]] }[face];
+  ctx.fillStyle = face === 6 ? C.coral : C.ink; for (const [a, b] of D) { circ(a, b, 6.5); ctx.fill(); } ctx.restore();
+}
+const PIN = new Path2D("M18.72 29.1 A12 12 0 1 1 41.28 29.1 C38.5 38 34.5 48 31.2 58.8 Q30 61.2 28.8 58.8 C25.5 48 21.5 38 18.72 29.1 Z M30 17.8 a7.2 7.2 0 1 0 0.01 0 Z");
+const FINGERS = [["M35 15.5 C37 9.5 40.5 6.5 45 6", 4.2, 35, 15.5], ["M39 19 C42.5 14.5 46.5 13 50.5 13.5", 3.9, 39, 19], ["M41 23.5 C44 21.5 47 21 50 21.8", 3.6, 41, 23.5]]
+  .map(([d, w, x, y]) => ({ p: new Path2D(d), w, x, y }));
+function mark(cx, cy, size, ink, bg, wave, outline) {
+  ctx.save(); ctx.translate(cx - size / 2, cy - size / 2); ctx.scale(size / 64, size / 64); ctx.translate(-4, 1);
+  if (outline) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke(PIN); }
+  ctx.fillStyle = ink; ctx.fill(PIN, "evenodd");
+  if (outline) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.stroke(PIN); }
+  ctx.strokeStyle = bg; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(23.6, 21.3); ctx.lineTo(18.4, 18.3); ctx.stroke();
+  FINGERS.forEach((f, i) => { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.sin(wave - i * 0.7) * 0.22); ctx.translate(-f.x, -f.y);
+    if (outline) { ctx.strokeStyle = C.ink; ctx.lineWidth = f.w + 2.4; ctx.stroke(f.p); }
+    ctx.strokeStyle = ink; ctx.lineWidth = f.w; ctx.stroke(f.p); ctx.restore(); });
+  ctx.restore();
+}
+const CONF = Array.from({ length: 64 }, (_, i) => ({ a: -Math.PI / 2 + (hash(i) - 0.5) * 2.4, v: 520 + hash(i + 99) * 650, r: hash(i + 7) * 6,
+  c: [C.coral, C.ink, C.yellow, C.blue, C.coral][Math.floor(hash(i + 3) * 5)], w: 10 + hash(i + 5) * 12 }));
+
+// ---------- scenes ----------
+// each scene: start, word under it, draw(u) with u = seconds into the scene (stepped at 12 fps)
+const blink = (u, o) => ((u + o) % 2.7) < 0.12;
+const SCENES = [
+  { a: 0, word: "kojo?", small: "Shirazi for “where?”", draw(u) {
+    floor(440); floor(650);
+    const think = win(u, 0.2, 3.2, 0.2), shrug = win(u, 1.3, 3.2, 0.2);
+    person({ kind: "girl", x: 440, y: G, aL: lerp(0.12, -0.75, think), eL: lerp(0.08, -2.35, think) + Math.sin(u * 9) * 0.06 * think, tilt: 0.1 * think, look: 0.5, blink: blink(u, 0) });
+    person({ kind: "boy", x: 650, y: G, aL: lerp(0.12, 0.55, shrug), eL: lerp(0.08, 1.7, shrug), aR: lerp(0.12, 0.55, shrug), eR: lerp(0.08, 1.7, shrug),
+      tilt: -0.12 * shrug, lean: Math.sin(u * 6) * 0.02 * shrug, look: -0.5, blink: blink(u, 1) });
+    bubble(400, 190, "kojo?", back(p(u, 0.5, 0.8)), -30, 60);
+    [[640, 200, 1.4], [720, 160, 1.7], [780, 215, 2.0]].forEach(([x, y, a], i) => { const s = back(p(u, a, a + 0.25)); if (s > 0) { ctx.save(); ctx.translate(x, y); boil(20 + i); ctx.scale(s, s); ctx.rotate((i - 1) * 0.2); text("?", 0, 0, 74 - i * 10, i === 1 ? C.coral : C.ink); ctx.restore(); } });
+  } },
+  { a: 3.2, word: "Cafés", small: "Swipe, vote, go…", draw(u) {
+    floor(540, 260);
+    ctx.save(); boil(30); line(540, G, 540, G - 220, 7); line(500, G, 580, G, 7); ctx.beginPath(); ctx.ellipse(540, G - 222, 120, 20, 0, 0, Math.PI * 2); fs(C.white); ctx.restore();
+    cup(500, G - 258, 1);
+    const sip = win(u, 0.6, 2.0, 0.25), swipe = ((u * 1.6) % 1);
+    person({ kind: "boy", x: 720, y: G, aL: -0.3, eL: lerp(-1.6, -1.95, sip), holdL: (x, y) => { cup(x - 4, y - 16, 0.9); if (sip > 0.5) steam(x - 4, y - 40, u); }, tilt: -0.06 * sip, look: -0.4, blink: blink(u, 1), mouth: 0 });
+    person({ kind: "girl", x: 360, y: G, aR: -0.35, eR: -1.7 + (swipe < 0.3 ? Math.sin(swipe / 0.3 * Math.PI) * 0.25 : 0), holdR: (x, y) => { ctx.save(); ctx.translate(x + 2, y - 18); ctx.scale(0.6, 0.6); phone(0, 0, -0.1); ctx.restore(); }, tilt: 0.06, look: 0.4, blink: blink(u, 0.4) });
+    for (let i = 0; i < 3; i++) { const h = p(u, 0.4 + i * 0.75, 1.2 + i * 0.75); if (h > 0 && h < 1) { ctx.save(); ctx.globalAlpha = 1 - h; heart(400 + Math.sin(h * 6 + i) * 18, 300 - h * 150, 1.1 + h * 0.3); ctx.restore(); } }
+  } },
+  { a: 6.2, word: "Parks", small: "Swipe, vote, go…", draw(u) {
+    floor(470, 240); floor(720);
+    const sway = Math.sin(u * 2.4);
+    const kx = 900 + sway * 30, ky = 190 + Math.cos(u * 3.1) * 20;
+    const b = person({ kind: "boy", x: 720, y: G, aR: 2.55 + sway * 0.08, eR: 0.15, look: 0.6, tilt: 0.08, blink: blink(u, 1), mouth: 0 });
+    ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.hr[0], b.hr[1]); ctx.quadraticCurveTo((b.hr[0] + kx) / 2 + 40, (b.hr[1] + ky) / 2 + 60, kx, ky + 50); ctx.stroke();
+    ctx.translate(kx, ky); ctx.rotate(sway * 0.15); boil(41); ctx.beginPath(); ctx.moveTo(0, -55); ctx.lineTo(42, 0); ctx.lineTo(0, 55); ctx.lineTo(-42, 0); ctx.closePath(); fs(C.coral); line(0, -55, 0, 55, 3); line(-42, 0, 42, 0, 3);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 55); for (let i = 1; i <= 4; i++) ctx.quadraticCurveTo(-14 * Math.sin(u * 5 + i), 55 + i * 22 - 11, 0, 55 + i * 22); ctx.stroke(); ctx.restore();
+    person({ kind: "girl", x: 470, y: G, aR: 1.95, eR: 0.15 + Math.sin(u * 5) * 0.05, look: 0.8, tilt: -0.08, blink: blink(u, 0.4), mouth: u > 1.2 && u < 2 ? 0.6 : 0 });
+    for (let i = 0; i < 2; i++) { const bx = 120 + ((u * 120 + i * 140) % 700), by = 200 + i * 60, f = Math.sin(u * 14 + i) * 8; ctx.strokeStyle = C.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx - 16, by - f); ctx.quadraticCurveTo(bx - 6, by - 4, bx, by + 2); ctx.quadraticCurveTo(bx + 6, by - 4, bx + 16, by - f); ctx.stroke(); }
+  } },
+  { a: 9.2, word: "Board games", small: "Swipe, vote, go…", draw(u) {
+    floor(540, 280);
+    ctx.save(); boil(50); line(420, G, 420, G - 250, 6); line(660, G, 660, G - 250, 6); rrp(380, G - 270, 320, 22, 9); fs(C.white); ctx.restore();
+    [[460, C.coral], [500, C.blue], [620, C.yellow]].forEach(([x, c]) => { ctx.save(); ctx.translate(x, G - 271); boil(x); circ(0, -32, 11); fs(c, 4); ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(0, -24); ctx.lineTo(14, 0); ctx.closePath(); fs(c, 4); ctx.restore(); });
+    const r = p(u, 0.25, 1.5), land = r >= 1, bounce = Math.abs(Math.sin(r * Math.PI * 3)) * (1 - r) * 170;
+    die(lerp(620, 548, out(r)), G - 305 - bounce, land ? 0.08 : r * 9, land ? 6 : [1, 3, 5, 6][Math.floor(r * 12) % 4]);
+    const cheer = win(u, 1.55, 3.0, 0.15);
+    person({ kind: "boy", x: 770, y: G - cheer * Math.abs(Math.sin((u - 1.55) * 7)) * 40, aL: lerp(0.4, 2.75, cheer), eL: lerp(-1.4, 0.3, cheer), aR: lerp(0.12, 2.75, cheer), eR: lerp(0.1, 0.3, cheer), look: -0.6, lean: -0.05, mouth: cheer, blink: blink(u, 1) });
+    const clap = cheer * Math.abs(Math.sin(u * 16)) * 0.35;
+    person({ kind: "girl", x: 300, y: G, aL: lerp(0.12, -0.6, cheer), eL: lerp(0.08, -1.4 + clap, cheer), aR: lerp(0.4, -0.6, cheer), eR: lerp(-1.4, -1.4 + clap, cheer), look: 0.6, lean: 0.05, mouth: cheer * 0.7, blink: blink(u, 0.4) });
+  } },
+  { a: 12.2, word: "Decided.", small: "Find somewhere everyone wants to go.", draw(u) {
+    floor(540, 260);
+    const d = back(p(u, 0.15, 0.6));
+    ctx.save(); boil(60); mark(540, lerp(-200, G - 190, d), 290, C.coral, C.bg, u * 7, true); ctx.restore();
+    const ripple = p(u, 0.55, 1.1); if (ripple > 0 && ripple < 1) { ctx.save(); ctx.globalAlpha = 1 - ripple; ctx.strokeStyle = C.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(540, G + 4, 80 + ripple * 160, 10 + ripple * 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    const jump = u > 0.7 ? Math.abs(Math.sin((u - 0.7) * 6)) * 70 * (1 - p(u, 2.2, 2.8)) : 0, j = jump > 0;
+    person({ kind: "girl", x: 300, y: G - jump, spread: j ? 8 : 0, aL: j ? 2.4 : 0.12, eL: 0.3, aR: j ? 2.6 : 0.12, eR: 0.2, mouth: u > 0.7 ? 0.8 : 0, look: 0.5, blink: blink(u, 0.2) });
+    person({ kind: "boy", x: 780, y: G - jump * 0.9, spread: j ? 8 : 0, aL: j ? 2.6 : 0.12, eL: 0.2, aR: j ? 2.4 : 0.12, eR: 0.3, mouth: u > 0.7 ? 0.9 : 0, look: -0.5, blink: blink(u, 1) });
+    const ct = u - 0.6;
+    if (ct > 0 && ct < 2.4) CONF.forEach(c => { const x = 540 + Math.cos(c.a) * c.v * ct, y = 330 + Math.sin(c.a) * c.v * ct + 800 * ct * ct;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(c.r + ct * 8); ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -5, c.w, 10); ctx.restore(); });
+  } },
+];
+const OUTRO = 15.0;
+function win(t, a, b, r = 0.3) { return Math.min(out(p(t, a, a + r)), 1 - io(p(t, b - r, b))); }
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  const tq = Math.floor(t * 12) / 12; BOIL = Math.floor(t * 12);
+  let si = 0; SCENES.forEach((s, i) => { if (t >= s.a) si = i; });
+  const sc = SCENES[si], u = tq - sc.a;
+  if (t < OUTRO + 0.6) {
+    // quick pop between scenes, like a cut in a flip book
+    const pop = si === 0 ? back(p(t, 0, 0.35)) : lerp(0.96, 1, out(p(u, 0, 0.15)));
+    ctx.save(); ctx.translate(540, G); ctx.scale(pop, pop); ctx.translate(-540, -G); sc.draw(u); ctx.restore();
+  }
+  // words under the scene
+  const smallK = win(t, 0.2, OUTRO, 0.3);
+  SCENES.forEach((s, i) => {
+    const end = SCENES[i + 1] ? SCENES[i + 1].a : OUTRO, k = win(t, s.a + (i ? 0 : 0.3), end + 0.15, 0.22);
+    if (k > 0) text(s.word, 540, 925 + (1 - k) * 34, 132, i === SCENES.length - 1 ? C.coral : C.ink, 600, k);
+    const sk = win(t, s.a + (i ? 0 : 0.3), end + 0.1, 0.22); if (s.small !== (SCENES[i - 1] || {}).small || i === 0) {
+      let e = i; while (SCENES[e + 1] && SCENES[e + 1].small === s.small) e++;
+      const se = SCENES[e + 1] ? SCENES[e + 1].a : OUTRO; const kk = win(t, s.a + (i ? 0 : 0.3), se + 0.1, 0.22);
+      text(s.small, 540, 822, 30, C.soft, 500, kk * smallK);
+    }
+    void sk;
+  });
+  // outro: coral wipe from the pin, the logo waves, wordmark and link
+  const wipe = io(p(t, OUTRO, OUTRO + 0.7));
+  if (wipe > 0) {
+    ctx.fillStyle = C.coral; circ(540, 560, 1600 * wipe); ctx.fill();
+    const d = back(p(t, OUTRO + 0.5, OUTRO + 1.1)), mk = p(t, OUTRO + 0.5, OUTRO + 0.7);
+    if (mk > 0) { ctx.save(); ctx.globalAlpha = mk; ctx.translate(540, 450 - (1 - d) * 260); ctx.scale(lerp(1.15, 1, d), lerp(0.85, 1, d));
+      mark(0, 0, 250, C.white, C.coral, t > OUTRO + 1.1 ? (t - OUTRO - 1.1) * 9 : 0); ctx.restore(); }
+    const w1 = out(p(t, OUTRO + 1.0, OUTRO + 1.5)); text("kojo?", 540, 680 + (1 - w1) * 40, 150, C.white, 800, w1);
+    const w2 = out(p(t, OUTRO + 1.4, OUTRO + 1.9)); text("Less debating. More exploring.", 540, 785 + (1 - w2) * 30, 46, C.white, 600, w2 * 0.95);
+    const w3 = back(p(t, OUTRO + 1.8, OUTRO + 2.2));
+    if (w3 > 0) { ctx.save(); ctx.translate(540, 895); ctx.scale(w3, w3); ctx.fillStyle = C.ink; rrp(-230, -40, 460, 80, 40); ctx.fill(); text("kojo-2czq.netlify.app", 0, 2, 34, C.white, 600); ctx.restore(); }
+  }
+}
+
+// ---------- run ----------
+(async () => {
+  await document.fonts.load(`600 100px ${FONT}`); await document.fonts.load(`800 100px ${FONT}`); await document.fonts.load(`500 30px ${FONT}`);
+  const q = new URLSearchParams(location.search);
+  window.draw = draw;
+  if (q.has("t")) { draw(+q.get("t")); document.title = "ready"; return; }
+  const rec = q.has("rec");
+  let recorder, chunks = [];
+  if (rec) {
+    recorder = new MediaRecorder(cv.captureStream(60), { mimeType: "video/mp4;codecs=avc1", videoBitsPerSecond: 12e6 });
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type: "video/mp4" })); a.download = "kojo-promo.mp4"; a.click(); document.title = "done"; };
+    draw(0); recorder.start();
+  }
+  const start = performance.now();
+  const tick = () => {
+    const t = (performance.now() - start) / 1000;
+    if (rec && t > DUR) { draw(DUR); recorder.stop(); return; }
+    draw(rec ? t : t % DUR); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

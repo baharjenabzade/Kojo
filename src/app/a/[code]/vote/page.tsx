@@ -6,6 +6,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform, type P
 import { ArrowLeft, Check, ChevronDown, Clock, ExternalLink, Heart, LoaderCircle, MapPin, Sparkles, Undo2, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { PlaceArt } from "@/components/PlaceArt";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { useT } from "@/components/Lang";
 import { cuisineLabel, dirOf, fmtKm, kindLabel, placeName } from "@/lib/i18n";
 import { CATEGORY_BY_ID } from "@/lib/categories";
@@ -31,37 +32,71 @@ function Needle({ x }: { x: ReturnType<typeof useMotionValue<number>> }) {
   );
 }
 
-function Card({ rec, onVote, top, open, setOpen }: { rec: Rec; onVote: (v: 1 | -1) => void; top: boolean; open: boolean; setOpen: (o: boolean) => void }) {
+function Card({ rec, top, open, setOpen, step }: { rec: Rec; top: boolean; open: boolean; setOpen: (o: boolean) => void; step: [number, number] }) {
   const t = useT();
+  const reduce = useReducedMotion();
+  const [tilt, setTilt] = useState<React.CSSProperties>({});
   const p = rec.place;
   const name = placeName(p, t.lang);
   const kind = kindLabel(p.kind, t.lang);
+  // Photo card that leans toward the mouse; skipped while dragging, on touch, and for reduced motion.
+  const move = (e: React.PointerEvent<HTMLElement>) => {
+    if (!top || reduce || e.pointerType !== "mouse" || e.buttons) return setTilt({});
+    const r = e.currentTarget.getBoundingClientRect();
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -12, ry = ((e.clientX - r.left) / r.width - 0.5) * 12;
+    setTilt({ transform: `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) scale3d(1.02,1.02,1.02)`, transition: "transform .1s ease-out" });
+  };
+  const dots = Math.min(step[1], 8), at = Math.min(step[0], dots - 1);
   // The deck is laid out left-to-right (swipe right = like); card text follows the reader's language.
   return (
-    <article dir={dirOf(t.lang)} className="flex h-full flex-col overflow-hidden rounded-[26px] bg-sheet shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)]" aria-label={top ? `${name}, ${kind}` : undefined} aria-hidden={!top}>
-      <div className="relative min-h-0 flex-1">
-        <div className="absolute inset-0"><PlaceArt place={p} className="h-full w-full" priority={top} /></div>
-        <span className="absolute start-3 top-3 rounded-lg bg-sheet/95 px-2.5 py-1 text-[12.5px] font-bold capitalize text-pine">{t(CATEGORY_BY_ID[p.category].short)} · {kind}</span>
-      </div>
-      <div className="shrink-0 p-4 sm:p-5">
-        <h2 dir="auto" className="display text-[clamp(1.5rem,4vw,1.9rem)] font-semibold leading-tight text-pine">{name}</h2>
-        <p className="meta mt-1 flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="tabular">{fmtKm(rec.distanceKm, t.lang)}</span>{p.address && <span dir="auto" className="truncate">· {p.address}</span>}</p>
-        <p className="mt-3 flex gap-2 rounded-[14px] bg-sage/60 p-3 text-[14.5px] leading-snug text-ink">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden="true" /> {(t.lang === "fa" && rec.reasonFa) || rec.reason}
-        </p>
-        {top && (
-          <button type="button" className="mt-2 inline-flex min-h-10 items-center gap-1 text-[14px] font-semibold text-forest-deep" aria-expanded={open} onClick={() => setOpen(!open)} onPointerDownCapture={(e) => e.stopPropagation()}>
-            {open ? t("Hide details") : t("Details")} <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-          </button>
-        )}
-        {top && open && (
-          <div className="mt-1 space-y-1.5 text-[14px] text-ink" onPointerDownCapture={(e) => e.stopPropagation()}>
-            {p.description && <p dir="auto">{p.description}</p>}
-            {p.cuisine && <p className="capitalize">{t("Cuisine: {c}", { c: cuisineLabel(p.cuisine, t.lang) })}</p>}
-            <p className="flex items-start gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span dir="ltr">{p.openingHours ?? t("Hours not listed")}</span></p>
-            <Link href={`/place/${p.id}`} target="_blank" className="inline-flex items-center gap-1 font-semibold text-forest-deep underline">{t("Full place page")} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+    <article
+      dir={dirOf(t.lang)}
+      onPointerMove={move}
+      onPointerLeave={() => setTilt({ transform: "perspective(1000px) rotateX(0) rotateY(0)", transition: "transform .4s ease-in-out" })}
+      style={tilt}
+      className="relative h-full overflow-hidden rounded-[28px] bg-pine shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)] [transform-style:preserve-3d]"
+      aria-label={top ? `${name}, ${kind}` : undefined}
+      aria-hidden={!top}
+    >
+      <div className="absolute inset-0 scale-110"><PlaceArt place={p} className="h-full w-full" priority={top} /></div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" aria-hidden="true" />
+
+      <div className="absolute inset-0 flex flex-col p-4 text-white sm:p-5">
+        {/* Glass header: name and what kind of place */}
+        <div className="flex items-start justify-between gap-3 rounded-2xl border border-white/15 bg-black/35 p-4 backdrop-blur-md">
+          <div className="min-w-0">
+            <h2 dir="auto" className="display text-[clamp(1.35rem,4vw,1.7rem)] font-semibold leading-tight">{name}</h2>
+            <p className="mt-0.5 text-[12.5px] capitalize text-white/75">{t(CATEGORY_BY_ID[p.category].short)} · {kind}</p>
           </div>
-        )}
+          <CategoryIcon id={p.category} className="h-5 w-5 shrink-0 text-white/90" />
+        </div>
+        <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-black/40 px-3.5 py-1.5 text-[13px] font-semibold backdrop-blur-sm">
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /><span className="tabular">{fmtKm(rec.distanceKm, t.lang)}</span>
+        </span>
+
+        <div className="mt-auto">
+          <p className="flex gap-2 text-[14.5px] leading-snug text-white/95">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-peach" aria-hidden="true" /> {(t.lang === "fa" && rec.reasonFa) || rec.reason}
+          </p>
+          {top && (
+            <button type="button" className="mt-1 inline-flex min-h-10 items-center gap-1 text-[14px] font-semibold text-white" aria-expanded={open} onClick={() => setOpen(!open)} onPointerDownCapture={(e) => e.stopPropagation()}>
+              {open ? t("Hide details") : t("Details")} <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          )}
+          {top && open && (
+            <div className="mb-2 space-y-1.5 rounded-2xl border border-white/15 bg-black/45 p-3 text-[14px] backdrop-blur-md" onPointerDownCapture={(e) => e.stopPropagation()}>
+              {p.address && <p dir="auto" className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{p.address}</p>}
+              {p.description && <p dir="auto">{p.description}</p>}
+              {p.cuisine && <p className="capitalize">{t("Cuisine: {c}", { c: cuisineLabel(p.cuisine, t.lang) })}</p>}
+              <p className="flex items-start gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span dir="ltr">{p.openingHours ?? t("Hours not listed")}</span></p>
+              <Link href={`/place/${p.id}`} target="_blank" className="inline-flex items-center gap-1 font-semibold underline">{t("Full place page")} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+            </div>
+          )}
+          {/* Where you are in the deck */}
+          <div className="flex justify-center gap-2 pt-1" aria-hidden="true">
+            {Array.from({ length: dots }, (_, i) => <span key={i} className={`h-1.5 rounded-full transition-all ${i === at ? "w-4 bg-white" : "w-1.5 bg-white/35"}`} />)}
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -110,7 +145,7 @@ function Deck({ recs, index, onVote, onUndo, busy }: { recs: Rec[]; index: numbe
       <div className="relative mx-auto min-h-0 w-full max-w-[440px] flex-1">
         {recs[index + 1] && (
           <div className="absolute inset-0 translate-y-3 scale-[0.95] opacity-70">
-            <Card rec={recs[index + 1]} onVote={() => {}} top={false} open={false} setOpen={() => {}} />
+            <Card rec={recs[index + 1]} top={false} open={false} setOpen={() => {}} step={[index + 1, recs.length]} />
           </div>
         )}
         {rec && (
@@ -127,7 +162,7 @@ function Deck({ recs, index, onVote, onUndo, busy }: { recs: Rec[]; index: numbe
             animate={{ scale: 1, opacity: 1 }}
             transition={SPRING}
           >
-            <Card rec={rec} onVote={() => {}} top open={open} setOpen={setOpen} />
+            <Card rec={rec} top open={open} setOpen={setOpen} step={[index, recs.length]} />
             <motion.span style={{ opacity: likeO }} className="pointer-events-none absolute left-5 top-14 rotate-[-10deg] rounded-xl border-[3px] border-forest bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-forest">{t("Like")}</motion.span>
             <motion.span style={{ opacity: passO }} className="pointer-events-none absolute right-5 top-14 rotate-[10deg] rounded-xl border-[3px] border-terracotta-deep bg-sheet/90 px-3 py-1 display text-[26px] font-semibold italic text-terracotta-deep">{t("Pass")}</motion.span>
           </motion.div>

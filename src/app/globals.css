@@ -252,12 +252,6 @@ html[dir="rtl"] .step-line {
   @keyframes step-icon { from { transform: scale(0.8); opacity: 0.3; } }
   @keyframes how-squiggle { from { stroke-dashoffset: 1; } }
   .how-squiggle path { stroke-dasharray: 1; animation: how-squiggle linear both; animation-timeline: view(); animation-range: entry 30% cover 45%; }
-  /* The route reveals from the first step toward the last as the section scrolls in. */
-  @keyframes how-route { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-  .how-route { animation: how-route linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
-  /* Once drawn, the dots keep walking toward the last step. */
-  @keyframes how-march { to { stroke-dashoffset: -29; } }
-  .how-route-line { animation: how-march 1.4s linear infinite; }
   @keyframes how-card { from { opacity: 0; transform: translateY(28px); } }
   .how-card { animation: how-card linear both; animation-timeline: view(); animation-range: entry calc(5% + var(--i, 0) * 6%) cover calc(25% + var(--i, 0) * 6%); }
   .step-line { transform-origin: left; animation: step-line linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
@@ -269,7 +263,7 @@ html[dir="rtl"] .step-line {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-rise, .hero-pop { animation: hero-fade 200ms ease-out both; }
-  .hero-plate, .step-line, .step-icon, .cta-parallax, .how-squiggle path, .how-card, .hero-squiggle path, .how-route, .how-route-line { animation: none; }
+  .hero-plate, .step-line, .step-icon, .cta-parallax, .how-squiggle path, .how-card, .hero-squiggle path { animation: none; }
 }
 @keyframes hero-fade { from { opacity: 0; } }
 
@@ -391,9 +385,26 @@ html[dir="rtl"] .why-type { animation-name: why-type-rtl; }
 .kj-intro { display: none; }
 html[data-intro] .kj-intro {
   display: grid; place-items: center; position: fixed; inset: 0; z-index: 3000; background: var(--color-forest);
-  clip-path: inset(0 0 0 0); animation: kj-wipe 600ms cubic-bezier(0.7, 0, 0.2, 1) 1700ms forwards;
+  clip-path: inset(0 0 0 0); animation: kj-wipe 600ms cubic-bezier(0.7, 0, 0.2, 1) 2450ms forwards;
 }
-html[data-intro] .kj-intro-word { animation: kj-word 500ms var(--ease-out) 550ms both; }
+html[data-intro] .kj-intro-word { animation: kj-word 500ms var(--ease-out) 1650ms both; }
+/* Splash: swipe a card away, like the next one, then it shrinks into the pin. */
+.kj-stage { display: grid; place-items: center; width: 160px; height: 180px; }
+.kj-stage > * { grid-area: 1 / 1; }
+.kj-card { position: relative; width: 120px; height: 160px; border-radius: 22px; background: #fff; box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.45); }
+.kj-card::before { content: ""; position: absolute; inset: 10px 10px 46px; border-radius: 14px; background: #ffd6c6; }
+.kj-card::after { content: ""; position: absolute; left: 14px; bottom: 18px; width: 58%; height: 9px; border-radius: 9px; background: #f6dcd3; box-shadow: 0 -14px 0 -1px #f3c6b6; }
+.kj-heart { position: absolute; z-index: 1; right: 14px; top: 16px; width: 26px; height: 26px; color: var(--color-forest); opacity: 0; transform: scale(0.3); }
+@keyframes kj-in { from { opacity: 0; transform: translateY(24px) scale(0.92); } }
+@keyframes kj-pass { to { transform: translateX(-230px) rotate(-24deg); opacity: 0; } }
+@keyframes kj-like { 0% { transform: rotate(-3deg) scale(0.95); } 30% { transform: none; } 60% { transform: translateX(26px) rotate(7deg); opacity: 1; } 100% { transform: scale(0.18) translateY(160px); border-radius: 60px; opacity: 0; } }
+@keyframes kj-heart { 40% { opacity: 1; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+html[data-intro] .kj-card { animation: kj-in 380ms var(--ease-out) 60ms both; }
+html[data-intro] .kj-card-a { animation: kj-in 380ms var(--ease-out) 60ms both, kj-pass 420ms cubic-bezier(0.5, 0, 0.75, 0) 480ms forwards; }
+html[data-intro] .kj-card-b { animation: kj-in 380ms var(--ease-out) 60ms both, kj-like 900ms cubic-bezier(0.5, 0, 0.3, 1) 760ms forwards; }
+html[data-intro] .kj-heart { animation: kj-heart 320ms var(--ease-out) 980ms forwards; }
+.kj-intro .kj-a-intro { animation-delay: 1380ms; }
+.kj-intro .kj-a-intro .kj-finger { animation-delay: 1950ms; }
 @media (prefers-reduced-motion: reduce) {
   .kj-a-loop, .kj-a-loop .kj-finger, .kj-shadow { animation: none; }
   .kj-intro { display: none !important; }
