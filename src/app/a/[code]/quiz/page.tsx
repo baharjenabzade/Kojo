@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, CloudCheck, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CloudCheck, LoaderCircle, LocateFixed, X } from "lucide-react";
 import { AppShell } from "@/components/Nav";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useT } from "@/components/Lang";
@@ -42,8 +42,42 @@ const WHEN = [
   { id: "later", label: "I'd prefer later" },
 ];
 
-type Draft = { interests: CategoryId[]; budget?: number; distanceKm?: number; atmosphere: string[]; when?: string; constraints: string[]; notes: string };
+type Draft = { interests: CategoryId[]; budget?: number; distanceKm?: number; atmosphere: string[]; when?: string; constraints: string[]; notes: string; from?: { lat: number; lng: number } };
 const STEPS = ["interests", "budget", "distance", "mood", "when", "needs", "notes"] as const;
+
+/** Optional start point, so Kojo can search where everyone's trip is short. Rounded on the server; never shown to others. */
+function StartPoint({ value, onChange }: { value?: { lat: number; lng: number }; onChange: (v?: { lat: number; lng: number }) => void }) {
+  const t = useT();
+  const [state, setState] = useState<"idle" | "locating" | "denied">("idle");
+  const locate = () => {
+    if (!navigator.geolocation) return setState("denied");
+    setState("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setState("idle"); onChange({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+      () => setState("denied"),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 },
+    );
+  };
+  return (
+    <div className="mt-6 rounded-[16px] border border-line bg-paper p-4">
+      <p className="font-bold text-pine">{t("Coming from somewhere else?")} <span className="meta font-normal">· {t("optional")}</span></p>
+      <p className="mt-1 text-[14.5px] text-ink-soft">{t("Share where you're starting from and Kojo searches where everyone's trip is short. It's rounded to about 500 m and never shown to the group.")}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2" aria-live="polite">
+        {value ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-go"><Check className="h-4 w-4" aria-hidden="true" /> {t("Start point added")}</span>
+            <button type="button" className="btn btn-quiet" onClick={() => onChange(undefined)}><X className="h-4 w-4" aria-hidden="true" /> {t("Remove")}</button>
+          </>
+        ) : (
+          <button type="button" className="btn border border-line bg-sheet text-pine hover:border-forest/50" disabled={state === "locating"} onClick={locate}>
+            {state === "locating" ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LocateFixed className="h-4 w-4" aria-hidden="true" />} {t("Use my location")}
+          </button>
+        )}
+        {state === "denied" && <span className="text-[14px] text-ink-soft">{t("Kojo couldn't get your location. You can skip this.")}</span>}
+      </div>
+    </div>
+  );
+}
 
 function Choice({ on, onClick, children, role = "radio" }: { on: boolean; onClick: () => void; children: React.ReactNode; role?: "radio" | "checkbox" }) {
   return (
@@ -85,6 +119,7 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
       when: p.when,
       constraints: p.constraints ?? [],
       notes: p.notes ?? "",
+      from: p.from,
     });
   }, [d, draft]);
 
@@ -206,6 +241,7 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
                 ))}
               </div>
             )}
+            {id === "distance" && <StartPoint value={draft.from} onChange={(from) => update({ ...draft, from })} />}
             {id === "mood" && (
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("Vibe")}>
                 {MOODS.map((m) => <button key={m.id} type="button" aria-pressed={draft.atmosphere.includes(m.id)} className="chip min-h-12 px-4 text-[15px]" onClick={() => toggle("atmosphere", m.id)}>{t(m.label)}</button>)}

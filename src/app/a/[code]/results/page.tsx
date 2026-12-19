@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Check, ExternalLink, Globe, Heart, LoaderCircle, Trophy, MapPin, Navigation, RefreshCw, Send, Share2 } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, Globe, Heart, LoaderCircle, Trophy, MapPin, Navigation, RefreshCw, Send, Share2, Star } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MiniMap } from "@/components/MiniMap";
 import { PlaceArt } from "@/components/PlaceArt";
@@ -18,6 +18,49 @@ import coaster from "../../../../../public/art/coaster.webp";
 import runnersArt from "../../../../../public/art/runners.webp";
 
 const ease = [0.16, 1, 0.3, 1] as const;
+
+type Visit = { went: boolean; rating: number | null } | null;
+
+/** After the outing: did you go, and how was it. Feeds Kojo's training log. */
+function VisitCard({ visit, busy, send }: { visit: Visit; busy: boolean; send: (went: boolean, rating: number | null) => void }) {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const answered = visit && !editing && (!visit.went || visit.rating);
+  return (
+    <section className="rounded-[28px] bg-sheet p-6 shadow-[var(--shadow-soft)] sm:p-8" aria-live="polite">
+      <h2 className="display text-[clamp(1.5rem,3.5vw,2rem)] font-semibold leading-tight text-pine">{t("Did you go?")}</h2>
+      {answered ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[16px] text-ink-soft">
+          <Check className="h-4 w-4 text-forest" aria-hidden="true" />
+          {t("Thanks! Kojo will remember this.")}
+          <button className="text-[15px] font-semibold text-forest underline underline-offset-4" onClick={() => setEditing(true)}>{t("Change answer")}</button>
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-[16px] text-ink-soft">{t("Tell us after your outing. It helps Kojo suggest better places.")}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button className={`btn ${visit?.went ? "btn-primary" : "border border-line text-pine hover:bg-sage"}`} aria-pressed={!!visit?.went} disabled={busy} onClick={() => send(true, visit?.rating ?? null)}>{t("We went")}</button>
+            <button className="btn border border-line text-pine hover:bg-sage" aria-pressed={visit?.went === false} disabled={busy} onClick={() => { setEditing(false); send(false, null); }}>{t("We didn't go")}</button>
+          </div>
+          {visit?.went && (
+            <div className="mt-5">
+              <p id="rate-label" className="text-[15px] font-semibold text-pine">{t("How was it?")}</p>
+              <div role="radiogroup" aria-labelledby="rate-label" className="mt-2 flex gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} role="radio" aria-checked={visit.rating === n} aria-label={t("{n} stars", { n })} disabled={busy}
+                    onClick={() => { setEditing(false); send(true, n); }}
+                    className="grid h-11 w-11 place-items-center rounded-xl hover:bg-sage">
+                    <Star className={`h-7 w-7 ${visit.rating && n <= visit.rating ? "fill-forest text-forest" : "text-ink-soft"}`} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 /** A handful of drifting sparks over the campfire: the one celebratory moment in the product. */
 function Sparks() {
@@ -189,6 +232,13 @@ export default function Results({ params }: { params: Promise<{ code: string }> 
           )}
         </div>
       </section>
+
+      {winner && d.isMember && (
+        <div className="mx-auto max-w-5xl px-4 pt-8 sm:px-6">
+          <VisitCard visit={d.me?.visit ?? null} busy={busy} send={(went, rating) => run("visit", { went, rating })} />
+          {err && <p role="alert" className="mt-3 rounded-xl bg-peach p-3 text-ink">{err}</p>}
+        </div>
+      )}
 
       {/* The group heading off together. */}
       {winner && (

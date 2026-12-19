@@ -57,6 +57,19 @@ const SCHEMA = `
     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
     emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, user_id, emoji)
   );
+  -- Training log: every place shown, its factor scores, and what the group did. Never deleted when a group explores again.
+  CREATE TABLE IF NOT EXISTS rec_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
+    run INTEGER NOT NULL, place_id TEXT NOT NULL, shown_rank INTEGER NOT NULL, pool_rank INTEGER, used_ai INTEGER NOT NULL,
+    features TEXT NOT NULL, likes INTEGER, passes INTEGER, won INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS rec_log_by_adventure ON rec_log (adventure_id, run);
+  -- After the outing: did each member go to the winner, and how was it (1-5).
+  CREATE TABLE IF NOT EXISTS visits (
+    adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+    place_id TEXT NOT NULL, went INTEGER NOT NULL, rating INTEGER, created_at INTEGER NOT NULL,
+    PRIMARY KEY (adventure_id, user_id)
+  );
   CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
     user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -70,6 +83,8 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN email TEXT",
   "ALTER TABLE users ADD COLUMN pass_hash TEXT",
   "ALTER TABLE adventures ADD COLUMN answer_deadline INTEGER",
+  "ALTER TABLE adventures ADD COLUMN meet_lat REAL",
+  "ALTER TABLE adventures ADD COLUMN meet_lng REAL",
   "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)",
 ];
 const migrate = async () => {

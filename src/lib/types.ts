@@ -39,6 +39,7 @@ export type Prefs = {
   when?: string; // ISO local datetime "2026-12-20T18:00"
   constraints: string[]; // vegetarian | vegan | halal | wheelchair | kids
   notes?: string;
+  from?: { lat: number; lng: number }; // where this member starts, rounded to ~500 m; only the server and this member see it
 };
 
 export type Rec = {

@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { after } from "next/server";
 import { batch, db } from "./db";
 import { eventJson as ev, parseReason, reasonJson } from "./i18n";
+import { fairMeetingPoint, haversineKm } from "./meeting";
 import { recommend } from "./recommend";
 import { tasteFrom, type TasteRow } from "./taste";
 import { split } from "./split";
@@ -28,6 +29,8 @@ export type AdventureRow = {
   error: string | null;
   /** When the answer window closes (ms). Set by the first answer; null until then. */
   answer_deadline: number | null;
+  meet_lat: number | null;
+  meet_lng: number | null;
   created_at: number;
 };
 
@@ -163,14 +166,21 @@ async function beginDiscovery(adv: AdventureRow, actorId: string | null) {
   ]);
   const pinned = ((await db.prepare("SELECT place FROM pins WHERE adventure_id = ?").all(adv.id)) as { place: string }[]).map((r) => JSON.parse(r.place) as Place);
   const taste = await groupTaste(adv.id, ready.map((r) => r.user_id));
+  const members = ready.map((r) => JSON.parse(r.prefs) as Prefs);
+  const center = searchCenter(adv, members);
+  const fairCenter = haversineKm(center, { lat: adv.lat, lng: adv.lng }) > 0.3;
+  await db.prepare("UPDATE adventures SET meet_lat = ?, meet_lng = ? WHERE id = ?").run(fairCenter ? center.lat : null, fairCenter ? center.lng : null, adv.id);
+  if (fairCenter) await logEvent(adv.id, null, "meeting", ev("Kojo searched around a spot that keeps everyone's trip short"));
 
+  const run = Date.now(); // one id per shortlist, for the training log
   // Runs after the response (serverless-safe via after()); clients poll the adventure state.
   after(async () => {
     try {
-      const { recs, usedAI } = await recommend({
-        center: { lat: adv.lat, lng: adv.lng },
+      const { recs, usedAI, log } = await recommend({
+        center,
+        fairCenter,
         when: new Date(`${adv.date}T${adv.time}`),
-        members: ready.map((r) => JSON.parse(r.prefs) as Prefs),
+        members,
         pinned,
         initialPref: adv.initial_pref,
         taste,
@@ -178,6 +188,10 @@ async function beginDiscovery(adv: AdventureRow, actorId: string | null) {
       await batch([
         ...recs.map((r, i) =>
           db.prepare("INSERT INTO recs (adventure_id, round, idx, place_id, place, reason, distance_km) VALUES (?, 1, ?, ?, ?, ?, ?)").bind(adv.id, i, r.place.id, JSON.stringify(r.place), reasonJson(r.reason, r.reasonFa), r.distanceKm),
+        ),
+        ...log.map((l, i) =>
+          db.prepare("INSERT INTO rec_log (adventure_id, run, place_id, shown_rank, pool_rank, used_ai, features, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(adv.id, run, l.placeId, i, l.poolRank, usedAI ? 1 : 0, JSON.stringify(l.features), Date.now()),
         ),
         db.prepare("UPDATE adventures SET status = 'voting' WHERE id = ?").bind(adv.id),
         eventStmt(adv.id, null, "shortlist", ev(usedAI ? "Your shortlist of {n} places is ready. Time to vote." : "Your shortlist of {n} places is ready (ranked without AI). Time to vote.", { n: recs.length })),
@@ -191,6 +205,15 @@ async function beginDiscovery(adv: AdventureRow, actorId: string | null) {
     }
   });
   return true;
+}
+
+/** Search around the fair point between members' start points; members who shared none start at the host's meeting point. */
+function searchCenter(adv: AdventureRow, members: Prefs[]) {
+  const host = { lat: adv.lat, lng: adv.lng };
+  if (!members.some((m) => m.from)) return host;
+  // Start points far outside the city are ignored rather than dragging the search away.
+  const starts = members.map((m) => (m.from && haversineKm(m.from, host) <= 40 ? m.from : host));
+  return fairMeetingPoint(starts);
 }
 
 /** What these people liked, passed and saved before, excluding this adventure. */
@@ -250,15 +273,32 @@ export async function undoVote(adv: AdventureRow, user: User) {
   return last?.place_id ?? null;
 }
 
+/** Writes an outcome onto this place's row in the group's latest logged shortlist. */
+const labelStmt = (advId: number, set: string, placeId: string, ...vals: number[]) =>
+  db.prepare(`UPDATE rec_log SET ${set} WHERE adventure_id = ? AND place_id = ? AND run = (SELECT MAX(run) FROM rec_log WHERE adventure_id = ?)`).bind(...vals, advId, placeId, advId);
+
+/** After the outing: did this member go to the winner, and how was it (1-5, only if they went). */
+export async function recordVisit(adv: AdventureRow, user: User, went: boolean, rating: number | null) {
+  if (adv.status !== "done" || !adv.winner) throw new Error("There is no picked place to rate yet.");
+  if (!(await isMember(adv, user.id))) throw new Error("Join the group first.");
+  if (rating != null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) throw new Error("Pick 1 to 5 stars.");
+  await db.prepare("INSERT OR REPLACE INTO visits (adventure_id, user_id, place_id, went, rating, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(adv.id, user.id, adv.winner, went ? 1 : 0, went ? rating : null, Date.now());
+}
+
 /** Tally the current round from real votes. Ties go to a tie-breaker round, then to the host. */
 export async function resolveRound(adv: AdventureRow) {
   const recs = await recsFor(adv.id, adv.round);
   const votes = (await db.prepare("SELECT place_id placeId, value FROM votes WHERE adventure_id = ? AND round = ?").all(adv.id, adv.round)) as { placeId: string; value: number }[];
   const t = tally(recs.map((r) => r.place.id), votes);
   const byId = new Map(recs.map((r) => [r.place.id, r.place]));
+  if (adv.round === 1) await batch(recs.map((r) => labelStmt(adv.id, "likes = ?, passes = ?", r.place.id,
+    votes.filter((v) => v.placeId === r.place.id && v.value > 0).length,
+    votes.filter((v) => v.placeId === r.place.id && v.value < 0).length)));
   if (t.kind === "winner") {
     await batch([
       db.prepare("UPDATE adventures SET status = 'done', winner = ?, winner_note = ? WHERE id = ?").bind(t.winner, adv.round === 2 ? "Won the tie-breaker" : null, adv.id),
+      labelStmt(adv.id, "won = 1", t.winner),
       eventStmt(adv.id, null, "winner", ev("The group picked {place}", placeVars(byId.get(t.winner)!))),
     ]);
   } else if (t.kind === "none") {
@@ -300,6 +340,7 @@ export async function hostDecide(adv: AdventureRow, user: User, placeId: string)
   if (!rec) throw new Error("Pick one of the tied places.");
   await batch([
     db.prepare("UPDATE adventures SET status = 'done', winner = ?, winner_note = 'Host’s call after a tied tie-breaker' WHERE id = ?").bind(placeId, adv.id),
+    labelStmt(adv.id, "won = 1", placeId),
     eventStmt(adv.id, user.id, "winner", ev("{name} broke the tie: {place}", { name: nameOf(user), ...placeVars(rec.place) })),
   ]);
 }
@@ -335,6 +376,9 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     : null;
   const showRecs = adv.status === "voting" || adv.status === "tiebreak" || adv.status === "done";
   const recs = showRecs ? await recsFor(adv.id, adv.round) : [];
+  const myVisit = me && adv.status === "done"
+    ? ((await db.prepare("SELECT went, rating FROM visits WHERE adventure_id = ? AND user_id = ?").get(adv.id, viewer!.id)) as { went: number; rating: number | null } | undefined)
+    : undefined;
   const myVotes = me
     ? ((await db.prepare("SELECT place_id placeId, value FROM votes WHERE adventure_id = ? AND user_id = ? AND round = ? ORDER BY created_at").all(adv.id, viewer!.id, adv.round)) as { placeId: string; value: number }[])
     : [];
@@ -392,7 +436,7 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     isHost: viewer?.id === adv.host_id,
     isMember: !!me,
     members: members.map((m) => ({ id: pub(m.id), name: m.name, hue: m.hue, prefsDone: !!m.prefs_done, votesDone: voted.has(m.id), isHost: m.id === adv.host_id, isMe: m.id === viewer?.id, lastSeen: m.last_seen, online: m.id === viewer?.id || Date.now() - (m.last_seen ?? 0) < ONLINE_MS })),
-    me: myRow ? { prefs: JSON.parse(myRow.prefs) as Partial<Prefs>, prefsDone: !!myRow.prefs_done, votes: myVotes } : null,
+    me: myRow ? { prefs: JSON.parse(myRow.prefs) as Partial<Prefs>, prefsDone: !!myRow.prefs_done, votes: myVotes, visit: myVisit ? { went: !!myVisit.went, rating: myVisit.rating } : null } : null,
     recs,
     pins,
     results,

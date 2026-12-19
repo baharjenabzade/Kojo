@@ -1,9 +1,10 @@
 import {
-  addExpense, byCode, markSeen, maybeAutoStart, closeVoting, hostDecide, isMember, join, pinPlace, removeExpense, savePrefs, sendMessage, setAnswerTimer,
+  addExpense, byCode, markSeen, maybeAutoStart, closeVoting, hostDecide, isMember, recordVisit, join, pinPlace, removeExpense, savePrefs, sendMessage, setAnswerTimer,
   toggleReaction, startDiscovery, undoVote, viewState, vote,
 } from "@/lib/adventure";
 import { CATEGORIES } from "@/lib/categories";
 import { handle } from "@/lib/http";
+import { roundPoint } from "@/lib/meeting";
 import { getPlace } from "@/lib/osm";
 import { ATMOSPHERES, CONSTRAINTS } from "@/lib/recommend";
 import { currentUser, ensureUser } from "@/lib/session";
@@ -33,6 +34,11 @@ export const maxDuration = 60;
 const pick = <T extends string>(xs: unknown, allowed: readonly T[]) =>
   Array.isArray(xs) ? (xs.filter((x) => allowed.includes(x as T)) as T[]) : [];
 
+const validPoint = (v: unknown): v is { lat: number; lng: number } => {
+  const p = v as { lat?: unknown; lng?: unknown } | null;
+  return !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat as number) <= 90 && Math.abs(p.lng as number) <= 180;
+};
+
 function cleanPrefs(p: Partial<Prefs>): Prefs {
   return {
     interests: pick(p.interests, CATEGORIES.map((c) => c.id) as CategoryId[]),
@@ -42,10 +48,11 @@ function cleanPrefs(p: Partial<Prefs>): Prefs {
     when: typeof p.when === "string" ? p.when.slice(0, 20) : undefined,
     constraints: pick(p.constraints, CONSTRAINTS.map((c) => c.id)),
     notes: typeof p.notes === "string" ? p.notes.slice(0, 300) : undefined,
+    from: validPoint(p.from) ? roundPoint(p.from) : undefined,
   };
 }
 
-type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string; emoji?: string; minutes?: number; extend?: boolean };
+type Body = { action: string; name?: string; prefs?: Partial<Prefs>; done?: boolean; placeId?: string; value?: number; amount?: number; note?: string; id?: number; text?: string; emoji?: string; minutes?: number; extend?: boolean; went?: boolean; rating?: number | null };
 
 export const POST = (req: Request, ctx: Ctx) =>
   handle(async () => {
@@ -68,6 +75,7 @@ export const POST = (req: Request, ctx: Ctx) =>
       case "undo": await undoVote(adv, user); break;
       case "close": await closeVoting(adv, user); break;
       case "decide": await hostDecide(adv, user, String(b.placeId)); break;
+      case "visit": await recordVisit(adv, user, !!b.went, b.rating == null ? null : Number(b.rating)); break;
       case "expense": await addExpense(adv, user, Number(b.amount), String(b.note ?? "")); break;
       case "unexpense": await removeExpense(adv, user, Number(b.id)); break;
       case "message": await sendMessage(adv, user, String(b.text ?? "")); break;

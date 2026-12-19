@@ -6,6 +6,7 @@ import { isOpenAt } from "./hours";
 import { tasteHighlights, type Taste } from "./taste";
 import { attachImages, distanceKm, searchPlaces } from "./osm";
 import { fmtNum, translate } from "./i18n";
+import { groupFit } from "./fairness";
 import type { CategoryId, Place, Prefs, Rec } from "./types";
 
 export const ATMOSPHERES = [
@@ -38,11 +39,32 @@ type Group = {
   members: Prefs[];
   pinned: Place[];
   initialPref?: string;
+  /** True when the centre is the fair point between members' start points, not the host's meeting point. */
+  fairCenter?: boolean;
   /** Learned from members' past adventures and saved places. */
   taste?: Taste & { likedIds: Set<string>; savedIds: Set<string> };
 };
 
-type Scored = Place & { distanceKm: number; score: number; facts: string[] };
+/** How much each factor counts. Starting guesses; logged with every shortlist (rec_log) so they can be learned later. */
+export const WEIGHTS = {
+  interest: 3, // share of members who picked this category, 0-1
+  fair: 4, // LSP-style group fit, 0-1: high only when every member is reasonably happy (fairness.ts)
+  leastHappy: 0, // the least happy member, 0-1; logged so its weight can be learned
+  near: 2, // 1 at the meeting point, 0 at the edge of the search radius
+  mood: 1, // share of mood votes this category suits, 0-1
+  outdoorSeating: 0.8, // asked for fresh air and has outdoor seating
+  openNow: 0.6, // listed open at the planned time
+  wellKnown: 0.6, // has a Wikidata or Commons entry
+  website: 0.3,
+  gemNotAsked: -1.5, // hidden gem nobody asked for
+  taste: 2, // group's past liking for this category, -1 to 1
+  likedBefore: 0.8, // someone liked this exact place before
+  savedBefore: 1, // someone saved this exact place
+};
+export type Features = Record<keyof typeof WEIGHTS, number>;
+export const scoreOf = (f: Features) => (Object.keys(WEIGHTS) as (keyof Features)[]).reduce((t, k) => t + WEIGHTS[k] * f[k], 0);
+
+type Scored = Place & { distanceKm: number; score: number; facts: string[]; features?: Features };
 
 const isFood = (p: Place) => p.category === "cafe" || p.category === "restaurant";
 
@@ -85,6 +107,7 @@ export function groupSummary(g: Group) {
     budget: budgets.length ? Math.min(...budgets) : undefined,
     radiusKm: Math.min(12, Math.max(1, dists.length ? Math.min(...dists) : 5)),
     notes,
+    fairCenter: !!g.fairCenter,
   };
 }
 
@@ -102,24 +125,27 @@ export async function candidates(g: Group): Promise<{ pool: Scored[]; summary: R
     if (!passesConstraints(p, s.constraints, open, facts)) continue;
     if (open === true) facts.push("listed open at your planned time");
     if (s.constraints.has("kids") && /bar|pub|nightclub/i.test(p.kind)) continue;
-    const votes = s.interest[p.category] ?? 0;
-    let score = votes * 3 + (1 - p.distanceKm / s.radiusKm) * 2;
-    for (const [a, n] of Object.entries(s.atmos)) if (ATMOS_FIT[a]?.includes(p.category)) score += 0.7 * n;
-    if (s.atmos.outdoors && p.outdoorSeating) score += 0.8;
-    if (open === true) score += 0.6;
-    if (p.wikidata || p.commons) score += 0.6;
-    if (p.website) score += 0.3;
-    if (p.category === "gems" && !s.interest.gems) score -= 1.5;
-    if (g.taste) {
-      score += 2 * (g.taste.byCategory[p.category] ?? 0);
+    const moods = Object.keys(ATMOS_FIT).filter((a) => ATMOS_FIT[a].includes(p.category));
+    const fit = groupFit(g.members, { category: p.category, distanceKm: p.distanceKm, moods, lat: p.lat, lng: p.lng });
+    const size = Math.max(1, s.size);
+    const features: Features = {
+      interest: (s.interest[p.category] ?? 0) / size,
+      fair: fit.fair,
+      leastHappy: fit.leastHappy,
+      near: 1 - p.distanceKm / s.radiusKm,
+      mood: Object.entries(s.atmos).reduce((t, [a, n]) => t + (moods.includes(a) ? n : 0), 0) / size,
+      outdoorSeating: s.atmos.outdoors && p.outdoorSeating ? 1 : 0,
+      openNow: open === true ? 1 : 0,
+      wellKnown: p.wikidata || p.commons ? 1 : 0,
+      website: p.website ? 1 : 0,
+      gemNotAsked: p.category === "gems" && !s.interest.gems ? 1 : 0,
+      taste: g.taste?.byCategory[p.category] ?? 0,
       // Past likes boost silently: individual votes stay private, even across adventures.
-      if (g.taste.likedIds.has(p.id)) score += 0.8;
-      if (g.taste.savedIds.has(p.id)) {
-        score += 1;
-        facts.push("saved by someone in your group");
-      }
-    }
-    pool.push({ ...p, score, facts });
+      likedBefore: g.taste?.likedIds.has(p.id) ? 1 : 0,
+      savedBefore: g.taste?.savedIds.has(p.id) ? 1 : 0,
+    };
+    if (features.savedBefore) facts.push("saved by someone in your group");
+    pool.push({ ...p, score: scoreOf(features), facts, features });
   }
   pool.sort((a, b) => b.score - a.score);
   return { pool, summary: s };
@@ -148,12 +174,12 @@ function templateReason(p: Scored, s: ReturnType<typeof groupSummary>) {
   const label = CATEGORY_BY_ID[p.category].label;
   const en = [
     votes ? `${votes} of ${s.size} picked ${label.toLowerCase()}` : "a change of pace from the usual",
-    `${p.distanceKm.toFixed(1)} km from your meeting point`,
+    s.fairCenter ? `${p.distanceKm.toFixed(1)} km from the middle of your group` : `${p.distanceKm.toFixed(1)} km from your meeting point`,
     ...p.facts.slice(0, 1),
   ];
   const fa = [
     votes ? translate("fa", "{a} of {b} picked {cat}", { a: votes, b: s.size, cat: translate("fa", label) }) : translate("fa", "a change of pace from the usual"),
-    translate("fa", "{km} km from your meeting point", { km: fmtNum(p.distanceKm, "fa", 1) }),
+    translate("fa", s.fairCenter ? "{km} km from the middle of your group" : "{km} km from your meeting point", { km: fmtNum(p.distanceKm, "fa", 1) }),
     ...p.facts.slice(0, 1).map((f) => translate("fa", f)),
   ];
   return { en: en.join(" · ").replace(/^./, (c) => c.toUpperCase()) + ".", fa: fa.join("، ") + "." };
@@ -228,7 +254,10 @@ function pastTaste(g: Group) {
 }
 
 /** Build the fixed shortlist of up to 10 real places with a reason each. */
-export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolean }> {
+/** One logged line per place shown: its factors and where the fixed scoring ranked it. */
+export type RecLog = { placeId: string; poolRank: number | null; features: Record<string, number | string> };
+
+export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolean; log: RecLog[] }> {
   const { pool, summary } = await candidates(g);
   const forced: Scored[] = g.pinned.map((p) => ({ ...p, distanceKm: distanceKm(g.center, p), score: 99, facts: ["added by the group"] }));
   const shortlistPool = diversePick(pool.filter((p) => !forced.some((f) => f.id === p.id)), 30, forced);
@@ -262,10 +291,18 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
   }
   chosen = chosen.slice(0, 10);
   const withImages = await attachImages(chosen.map((c) => c.place));
+  const rankOf = new Map(pool.map((p, i) => [p.id, i]));
+  const context = { groupSize: summary.size, radiusKm: summary.radiusKm, hour: g.when.getHours(), weekday: g.when.getDay() };
+  const log = chosen.map((c) => ({
+    placeId: c.place.id,
+    poolRank: rankOf.get(c.place.id) ?? null,
+    features: { ...(c.place.features ?? { pinned: 1 }), ...context, category: c.place.category, distanceKm: +c.place.distanceKm.toFixed(2) },
+  }));
   return {
     usedAI,
+    log,
     recs: chosen.map((c, i) => {
-      const { score: _s, facts: _f, distanceKm: d, ...place } = withImages[i];
+      const { score: _s, facts: _f, features: _x, distanceKm: d, ...place } = withImages[i];
       return { place, reason: c.reason, reasonFa: c.reasonFa, distanceKm: +d.toFixed(2) };
     }),
   };
