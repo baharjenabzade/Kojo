@@ -29,6 +29,12 @@ const MOODS = [
   { id: "creative", label: "Creative & cultural" },
   { id: "new", label: "Something new" },
 ];
+const PRIORITIES = [
+  { id: "place", label: "The kind of place" },
+  { id: "mood", label: "The vibe" },
+  { id: "near", label: "A short trip" },
+  { id: "open", label: "Open when we go" },
+] as const;
 const NEEDS = [
   { id: "vegetarian", label: "Vegetarian food" },
   { id: "vegan", label: "Vegan food" },
@@ -42,8 +48,8 @@ const WHEN = [
   { id: "later", label: "I'd prefer later" },
 ];
 
-type Draft = { interests: CategoryId[]; budget?: number; distanceKm?: number; atmosphere: string[]; when?: string; constraints: string[]; notes: string; from?: { lat: number; lng: number } };
-const STEPS = ["interests", "budget", "distance", "mood", "when", "needs", "notes"] as const;
+type Draft = { interests: CategoryId[]; budget?: number; distanceKm?: number; atmosphere: string[]; priorities: string[]; when?: string; constraints: string[]; notes: string; from?: { lat: number; lng: number } };
+const STEPS = ["interests", "budget", "distance", "mood", "priorities", "when", "needs", "notes"] as const;
 
 /** Optional start point, so Kojo can search where everyone's trip is short. Rounded on the server; never shown to others. */
 function StartPoint({ value, onChange }: { value?: { lat: number; lng: number }; onChange: (v?: { lat: number; lng: number }) => void }) {
@@ -116,6 +122,7 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
       budget: p.budget,
       distanceKm: p.distanceKm,
       atmosphere: p.atmosphere ?? [],
+      priorities: p.priorities ?? [],
       when: p.when,
       constraints: p.constraints ?? [],
       notes: p.notes ?? "",
@@ -155,8 +162,12 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
   const toggle = <K extends "interests" | "atmosphere" | "constraints">(k: K, v: string) =>
     update({ ...draft, [k]: (draft[k] as string[]).includes(v) ? (draft[k] as string[]).filter((x) => x !== v) : [...(draft[k] as string[]), v] });
 
+  // Up to two priorities: a third pick replaces the oldest.
+  const togglePriority = (v: string) =>
+    update({ ...draft, priorities: draft.priorities.includes(v) ? draft.priorities.filter((x) => x !== v) : [...draft.priorities, v].slice(-2) });
+
   const id = STEPS[step];
-  const optional = id === "mood" || id === "needs" || id === "notes" || id === "when";
+  const optional = id === "mood" || id === "priorities" || id === "needs" || id === "notes" || id === "when";
   const canNext = id === "interests" ? draft.interests.length > 0 : id === "budget" ? !!draft.budget : id === "distance" ? !!draft.distanceKm : true;
   const last = step === STEPS.length - 1;
 
@@ -200,12 +211,14 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
               budget: t("What's your budget?"),
               distance: t("How far will you go?"),
               mood: t("What kind of vibe?"),
+              priorities: t("What matters most?"),
               when: t("Planned for {when}. Does that work?", { when: formatWhen(d.date, d.time, t.lang) }),
               needs: t("Anything the whole group must respect?"),
               notes: t("Anything else Kojo should know?"),
             }[id]}
           </h1>
           {id === "interests" && <p className="mt-2 text-ink-soft">{t("Pick as many as you like.")}</p>}
+          {id === "priorities" && <p className="mt-2 text-ink-soft">{t("Pick up to two. Kojo gives them more weight for you.")}</p>}
           {id === "needs" && <p className="mt-2 text-ink-soft">{t("These are rules, not wishes: places that don't meet them are left out.")}</p>}
 
           <div className="mt-6">
@@ -245,6 +258,11 @@ export default function Quiz({ params }: { params: Promise<{ code: string }> }) 
             {id === "mood" && (
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("Vibe")}>
                 {MOODS.map((m) => <button key={m.id} type="button" aria-pressed={draft.atmosphere.includes(m.id)} className="chip min-h-12 px-4 text-[15px]" onClick={() => toggle("atmosphere", m.id)}>{t(m.label)}</button>)}
+              </div>
+            )}
+            {id === "priorities" && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label={t("What matters most?")}>
+                {PRIORITIES.map((m) => <button key={m.id} type="button" aria-pressed={draft.priorities.includes(m.id)} className="chip min-h-12 px-4 text-[15px]" onClick={() => togglePriority(m.id)}>{t(m.label)}</button>)}
               </div>
             )}
             {id === "when" && (

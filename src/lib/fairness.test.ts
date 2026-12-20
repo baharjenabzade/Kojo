@@ -34,3 +34,15 @@ test("a place one member dislikes scores below one everyone finds fine", () => {
   assert.ok(onlyTwo.fair < average, "the unhappy member pulls the fair score below the plain average");
   assert.ok(onlyTwo.leastHappy < onlyTwo.fair);
 });
+
+test("what a member marks as mattering most changes which place they prefer", () => {
+  const nearCulture = { category: "culture", distanceKm: 0.2, moods: [] };
+  const farCafe = { category: "cafe", distanceKm: 4.5, moods: [] };
+  const m = { interests: ["cafe"], distanceKm: 5 };
+  assert.ok(memberSatisfaction(m, farCafe) > memberSatisfaction(m, nearCulture), "by default the picked kind of place wins");
+  const nearFirst = { ...m, priorities: ["near"] };
+  assert.ok(memberSatisfaction(nearFirst, nearCulture) > memberSatisfaction(nearFirst, farCafe), "a short trip wins when it matters most");
+  const openFirst = { ...m, priorities: ["open"] };
+  assert.ok(memberSatisfaction(openFirst, { ...farCafe, open: true }) > memberSatisfaction(openFirst, farCafe), "listed open beats unknown hours");
+  assert.equal(memberSatisfaction(m, { ...farCafe, open: true }), memberSatisfaction(m, farCafe), "opening hours count only when asked for");
+});

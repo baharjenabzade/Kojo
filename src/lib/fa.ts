@@ -68,6 +68,12 @@ export const FA: Record<string, string> = {
   "Your city has *more* to offer.": "کاکو بزن بریم یه ور جدیدی",
   "kojo?": "کوجو؟",
   "Example": "نمونه",
+  "What matters most?": "چی از همه مهم‌تره؟",
+  "Pick up to two. Kojo gives them more weight for you.": "تا دو تا انتخاب کن. کوجو این‌ها را برای تو مهم‌تر حساب می‌کند.",
+  "The kind of place": "نوع جا",
+  "The vibe": "حال‌وهوا",
+  "A short trip": "راه نزدیک",
+  "Open when we go": "باز بودن موقع رفتن",
   "Coming from somewhere else?": "از جای دیگه‌ای میای؟",
   "Share where you're starting from and Kojo searches where everyone's trip is short. It's rounded to about 500 m and never shown to the group.": "بگو از کجا راه می‌افتی تا کوجو جایی رو بگرده که راه همه کوتاه باشه. حدودی (تا ۵۰۰ متر) ذخیره می‌شه و به گروه نشون داده نمی‌شه.",
   "Start point added": "نقطهٔ شروع اضافه شد",
@@ -297,8 +303,8 @@ export const FA: Record<string, string> = {
   "Start an adventure and share a link or a six-letter code. Friends join with just a nickname.":
     "یک برنامه بساز و لینک یا کد شش‌حرفی را بفرست. دوستانت فقط با یک اسم مستعار می‌آیند.",
   "Say what you're into": "بگو حال چه داری",
-  "Seven quick questions each: interests, budget, distance, mood, needs. About a minute.":
-    "هر نفر هفت سؤال کوتاه: علاقه، بودجه، فاصله، حال‌وهوا و نیازها. حدود یک دقیقه.",
+  "Eight quick questions each: interests, budget, distance, mood, what matters most, needs. About a minute.":
+    "هر نفر هشت سؤال کوتاه: علاقه، بودجه، فاصله، حال‌وهوا، مهم‌ترین چیز و نیازها. حدود یک دقیقه.",
   "Get ten real places": "ده جای واقعی بگیر",
   "Kojo's agent searches real map data around you and explains why each place fits your group.":
     "دستیار کوجو نقشه‌ی واقعی اطرافت را می‌گردد و می‌گوید هر جا چرا به گروهتان می‌خورد.",
@@ -510,7 +516,7 @@ export const FA: Record<string, string> = {
   "Your answers are in": "جواب‌هایت ثبت شد",
   "Tell Kojo what you're in the mood for": "به کوجو بگو حال چه کاری داری",
   "You can change them until discovery starts.": "تا وقتی جست‌وجو شروع نشده می‌توانی عوضشان کنی.",
-  "Seven quick questions, about a minute. Only Kojo sees your answers.": "هفت سؤال کوتاه، حدود یک دقیقه. جواب‌هایت را فقط کوجو می‌بیند.",
+  "Eight quick questions, about a minute. Only Kojo sees your answers.": "هشت سؤال کوتاه، حدود یک دقیقه. جواب‌هایت را فقط کوجو می‌بیند.",
   "Edit my answers": "ویرایش جواب‌هایم",
   "Answer questions": "جواب دادن به سؤال‌ها",
   "Ready when you are": "هر وقت آماده بودی",

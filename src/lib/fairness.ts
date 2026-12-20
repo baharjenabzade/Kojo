@@ -15,13 +15,16 @@ export function powerMean(xs: number[], r: number, ws: number[] = xs.map(() => 1
   return Math.pow(xs.reduce((t, x, i) => t + w[i] * Math.pow(x, r), 0), 1 / r);
 }
 
-export type MemberPrefs = { interests?: string[]; atmosphere?: string[]; distanceKm?: number; from?: Pt };
+export type MemberPrefs = { interests?: string[]; atmosphere?: string[]; distanceKm?: number; from?: Pt; priorities?: string[] };
 /** distanceKm is from the search centre; lat/lng let members who shared a start point be measured from there. */
-type PlaceFacts = { category: string; distanceKm: number; moods: string[]; lat?: number; lng?: number };
+type PlaceFacts = { category: string; distanceKm: number; moods: string[]; lat?: number; lng?: number; open?: boolean };
 
 /** Exponent across members: between the harmonic mean (-1) and the geometric mean (0), so misery counts but does not veto. */
 export const GROUP_R = -0.5;
-const MEMBER_WEIGHTS = { category: 0.55, mood: 0.25, distance: 0.2 };
+const MEMBER_WEIGHTS = { category: 0.55, mood: 0.25, distance: 0.2, open: 0 };
+/** Extra weight for each factor a member marked as mattering most. Simulated groups: 0.5 → 1 helps, higher adds nothing. */
+const PRIORITY_BOOST = 1;
+const PRIORITY_FACTOR = { place: "category", mood: "mood", near: "distance", open: "open" } as const;
 
 /** How happy one member would be with a place, 0-1. Unanswered questions score as neutral. */
 export function memberSatisfaction(m: MemberPrefs, p: PlaceFacts) {
@@ -30,7 +33,13 @@ export function memberSatisfaction(m: MemberPrefs, p: PlaceFacts) {
   const reach = m.distanceKm ?? 5;
   const km = m.from && p.lat != null && p.lng != null ? haversineKm(m.from, { lat: p.lat, lng: p.lng }) : p.distanceKm;
   const distance = Math.max(0.1, Math.min(1, 1.1 - km / reach));
-  return powerMean([category, mood, distance], 1, [MEMBER_WEIGHTS.category, MEMBER_WEIGHTS.mood, MEMBER_WEIGHTS.distance]);
+  const open = p.open ? 1 : 0.5; // closed places are already filtered out, so this is "listed open" vs "hours unknown"
+  const w = { ...MEMBER_WEIGHTS };
+  for (const pr of m.priorities ?? []) {
+    const f = PRIORITY_FACTOR[pr as keyof typeof PRIORITY_FACTOR];
+    if (f) w[f] += PRIORITY_BOOST;
+  }
+  return powerMean([category, mood, distance, open], 1, [w.category, w.mood, w.distance, w.open]);
 }
 
 /** Group-level scores for one place: the fair combination and the least happy member. Individual scores never leave here. */

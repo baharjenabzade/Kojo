@@ -53,7 +53,7 @@ const LIGHT = (baseColor: string) => ({ baseColor, fillColor: "#1f2430", textCol
 
 const STEPS = [
   { icon: Users, tone: LIGHT("#ffd6c6"), title: "Gather your group", body: "Start an adventure and share a link or a six-letter code. Friends join with just a nickname." },
-  { icon: Sparkles, tone: LIGHT("#e8f1fb"), title: "Say what you're into", body: "Seven quick questions each: interests, budget, distance, mood, needs. About a minute." },
+  { icon: Sparkles, tone: LIGHT("#e8f1fb"), title: "Say what you're into", body: "Eight quick questions each: interests, budget, distance, mood, what matters most, needs. About a minute." },
   { icon: MapPinned, tone: LIGHT("#ffede6"), title: "Get ten real places", body: "Kojo's agent searches real map data around you and explains why each place fits your group." },
   { icon: Heart, tone: { baseColor: "#1f2430", fillColor: "#f2653f", textColor: "#ffffff", fillTextColor: "#ffffff" }, title: "Swipe, then go", body: "Everyone votes in private. The place with the most likes wins, with directions ready." },
 ];

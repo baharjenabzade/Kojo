@@ -48,6 +48,7 @@ function cleanPrefs(p: Partial<Prefs>): Prefs {
     when: typeof p.when === "string" ? p.when.slice(0, 20) : undefined,
     constraints: pick(p.constraints, CONSTRAINTS.map((c) => c.id)),
     notes: typeof p.notes === "string" ? p.notes.slice(0, 300) : undefined,
+    priorities: [...new Set(pick(p.priorities, ["place", "mood", "near", "open"] as const))].slice(0, 2),
     from: validPoint(p.from) ? roundPoint(p.from) : undefined,
   };
 }

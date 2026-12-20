@@ -238,7 +238,7 @@ export function Hub({ code }: { code: string }) {
             {isNew && d.isHost && <Invite code={code} name={d.name} highlight />}
             <section className="rounded-[var(--radius-panel)] border border-line p-6">
               <h2 className="text-[18px] font-bold text-pine">{d.me?.prefsDone ? t("Your answers are in") : t("Tell Kojo what you're in the mood for")}</h2>
-              <p className="mt-1 text-[15px] text-ink-soft">{d.me?.prefsDone ? t("You can change them until discovery starts.") : t("Seven quick questions, about a minute. Only Kojo sees your answers.")}</p>
+              <p className="mt-1 text-[15px] text-ink-soft">{d.me?.prefsDone ? t("You can change them until discovery starts.") : t("Eight quick questions, about a minute. Only Kojo sees your answers.")}</p>
               <Link href={`/a/${code}/quiz`} className={`btn mt-4 ${d.me?.prefsDone ? "btn-ghost" : "btn-primary"}`}>
                 {d.me?.prefsDone ? t("Edit my answers") : t("Answer questions")}
               </Link>

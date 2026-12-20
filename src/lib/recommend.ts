@@ -6,6 +6,7 @@ import { isOpenAt } from "./hours";
 import { tasteHighlights, type Taste } from "./taste";
 import { attachImages, distanceKm, searchPlaces } from "./osm";
 import { fmtNum, translate } from "./i18n";
+import { addExploration } from "./explore";
 import { groupFit } from "./fairness";
 import type { CategoryId, Place, Prefs, Rec } from "./types";
 
@@ -111,13 +112,22 @@ export function groupSummary(g: Group) {
   };
 }
 
-export async function candidates(g: Group): Promise<{ pool: Scored[]; summary: ReturnType<typeof groupSummary> }> {
+export async function candidates(g: Group): Promise<{ pool: Scored[]; explore: Scored[]; summary: ReturnType<typeof groupSummary> }> {
   const s = groupSummary(g);
   let cats = Object.keys(s.interest) as CategoryId[];
   if (!cats.length) cats = CATEGORIES.map((c) => c.id);
   // A little variety beyond stated interests, as the brief asks for a varied shortlist.
   if (!cats.includes("gems")) cats.push("gems");
-  const raw = await searchPlaces({ ...g.center, radiusKm: s.radiusKm, categories: cats, limit: 400 });
+  // Kinds nobody picked feed the exploration slot only, so they never crowd the main ranking.
+  const others = CATEGORIES.map((c) => c.id).filter((c) => !cats.includes(c));
+  const [raw, rawOthers] = await Promise.all([
+    searchPlaces({ ...g.center, radiusKm: s.radiusKm, categories: cats, limit: 400 }),
+    others.length ? searchPlaces({ ...g.center, radiusKm: s.radiusKm, categories: others, limit: 60 }) : [],
+  ]);
+  return { pool: scorePlaces(raw, g, s), explore: scorePlaces(rawOthers, g, s), summary: s };
+}
+
+function scorePlaces(raw: Awaited<ReturnType<typeof searchPlaces>>, g: Group, s: ReturnType<typeof groupSummary>) {
   const pool: Scored[] = [];
   for (const p of raw) {
     const facts: string[] = [];
@@ -126,7 +136,7 @@ export async function candidates(g: Group): Promise<{ pool: Scored[]; summary: R
     if (open === true) facts.push("listed open at your planned time");
     if (s.constraints.has("kids") && /bar|pub|nightclub/i.test(p.kind)) continue;
     const moods = Object.keys(ATMOS_FIT).filter((a) => ATMOS_FIT[a].includes(p.category));
-    const fit = groupFit(g.members, { category: p.category, distanceKm: p.distanceKm, moods, lat: p.lat, lng: p.lng });
+    const fit = groupFit(g.members, { category: p.category, distanceKm: p.distanceKm, moods, lat: p.lat, lng: p.lng, open: open === true });
     const size = Math.max(1, s.size);
     const features: Features = {
       interest: (s.interest[p.category] ?? 0) / size,
@@ -148,7 +158,7 @@ export async function candidates(g: Group): Promise<{ pool: Scored[]; summary: R
     pool.push({ ...p, score: scoreOf(features), facts, features });
   }
   pool.sort((a, b) => b.score - a.score);
-  return { pool, summary: s };
+  return pool;
 }
 
 /** Greedy pick with a per-category cap so the ten are varied. */
@@ -258,7 +268,7 @@ function pastTaste(g: Group) {
 export type RecLog = { placeId: string; poolRank: number | null; features: Record<string, number | string> };
 
 export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolean; log: RecLog[] }> {
-  const { pool, summary } = await candidates(g);
+  const { pool, explore, summary } = await candidates(g);
   const forced: Scored[] = g.pinned.map((p) => ({ ...p, distanceKm: distanceKm(g.center, p), score: 99, facts: ["added by the group"] }));
   const shortlistPool = diversePick(pool.filter((p) => !forced.some((f) => f.id === p.id)), 30, forced);
   if (!shortlistPool.length) throw new Error("No places matched nearby. Try a longer distance or fewer constraints.");
@@ -290,13 +300,15 @@ export async function recommend(g: Group): Promise<{ recs: Rec[]; usedAI: boolea
     chosen = [...(chosen ?? []), ...fill.map((p) => withTemplate(p, summary))];
   }
   chosen = chosen.slice(0, 10);
+  // gems ride along as the built-in wildcard, so they do not count as exploring.
+  const explored = addExploration(chosen, explore.slice(0, 1).map((p) => withTemplate(p, summary)), new Set([...Object.keys(summary.interest), "gems"]), new Set(forced.map((f) => f.id)));
   const withImages = await attachImages(chosen.map((c) => c.place));
   const rankOf = new Map(pool.map((p, i) => [p.id, i]));
   const context = { groupSize: summary.size, radiusKm: summary.radiusKm, hour: g.when.getHours(), weekday: g.when.getDay() };
   const log = chosen.map((c) => ({
     placeId: c.place.id,
     poolRank: rankOf.get(c.place.id) ?? null,
-    features: { ...(c.place.features ?? { pinned: 1 }), ...context, category: c.place.category, distanceKm: +c.place.distanceKm.toFixed(2) },
+    features: { ...(c.place.features ?? { pinned: 1 }), ...context, category: c.place.category, distanceKm: +c.place.distanceKm.toFixed(2), explore: c.place.id === explored ? 1 : 0 },
   }));
   return {
     usedAI,
