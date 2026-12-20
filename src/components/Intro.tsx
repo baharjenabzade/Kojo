@@ -1,8 +1,7 @@
-import { Heart } from "lucide-react";
 import { Mark } from "./Logo";
 
 /**
- * First-visit splash: the pin drops in, waves, and the page wipes up from under it.
+ * First-visit splash: a hand swipes a card away and folds into the OK pin, the finger waves, and the page wipes up from under it.
  * Shown once per browser session; pure CSS so it starts before any JavaScript loads.
  * The inline script decides before first paint, so returning visitors never see it flash.
  */
@@ -16,10 +15,11 @@ export function Intro({ word }: { word: string }) {
       />
       <div className="kj-intro" aria-hidden="true">
         <div className="flex flex-col items-center">
-          {/* One card is passed, the next is liked, and the liked one becomes the pin: the place is chosen. */}
+          {/* An open hand swipes a card away, then its fingers curl into the OK pin: the place is chosen. */}
           <div className="kj-stage">
-            <span className="kj-card kj-card-b"><Heart className="kj-heart" fill="currentColor" strokeWidth={0} /></span>
             <span className="kj-card kj-card-a" />
+            {/* One white shape: an open hand outline that reshapes into the OK pin (see .kj-morph); the hole opens as thumb meets finger. */}
+            <span className="kj-hand"><span className="kj-morph" /><span className="kj-hole" /></span>
             <span className="kj-logo"><Mark size={120} light animate="intro" /></span>
           </div>
           <span className="kj-intro-word display mt-4 text-[44px] font-semibold leading-none text-white">{word}</span>
