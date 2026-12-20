@@ -19,7 +19,7 @@ export function Intro({ word }: { word: string }) {
           <div className="kj-stage">
             <span className="kj-card kj-card-a" />
             {/* One white shape: an open hand outline that reshapes into the OK pin (see .kj-morph); the hole opens as thumb meets finger. */}
-            <span className="kj-hand"><span className="kj-morph" /><span className="kj-hole" /></span>
+            <span className="kj-hand"><span className="kj-morph" /></span>
             <span className="kj-logo"><Mark size={120} light animate="intro" /></span>
           </div>
           <span className="kj-intro-word display mt-4 text-[44px] font-semibold leading-none text-white">{word}</span>
