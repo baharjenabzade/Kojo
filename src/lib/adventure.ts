@@ -524,3 +524,14 @@ export async function activityFor(userId: string, limit = 30) {
     )
     .all(userId, limit)) as { id: number; kind: string; text: string; created_at: number; code: string; adventure: string; actorId: string | null; actor: string | null; hue: number | null }[]).map((e) => ({ ...e, actorId: e.actorId && pub(e.actorId) }));
 }
+
+/**
+ * How often real Kojo groups picked this place: groups where at least one member liked it, and groups it won.
+ * Only Kojo's own votes, never outside ratings.
+ */
+export async function groupPicks(placeId: string) {
+  const r = (await db.prepare(
+    "SELECT (SELECT COUNT(DISTINCT adventure_id) FROM votes WHERE place_id = ? AND value > 0) liked, (SELECT COUNT(*) FROM adventures WHERE winner = ?) won",
+  ).get(placeId, placeId)) as { liked: number; won: number };
+  return { liked: Number(r.liked), won: Number(r.won) };
+}

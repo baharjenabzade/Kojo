@@ -1,10 +1,11 @@
 // Builds Kojo's own place index from an OpenStreetMap extract, so searches stop depending on Overpass.
 //   curl -L -o data/osm/iran-latest.osm.pbf https://download.geofabrik.de/asia/iran-latest.osm.pbf
 //   node --experimental-strip-types scripts/build-places.mts [data/osm/iran-latest.osm.pbf]
-// Writes the `places` table of TURSO_DATABASE_URL (with TURSO_AUTH_TOKEN) or the local data/kojo.db.
+// Writes the `places` table of TURSO_DATABASE_URL (with TURSO_AUTH_TOKEN) or the local data/kojo.db,
+// and src/data/transit.json (metro and BRT stations, metro exits). Add --transit-only to skip the database.
 // Data © OpenStreetMap contributors, ODbL. Re-run monthly to stay current.
 import { createClient } from "@libsql/client";
-import { openSync, readSync, fstatSync, closeSync } from "node:fs";
+import { openSync, readSync, fstatSync, closeSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { toPlace, type OsmElement } from "../src/lib/osm-place.ts";
 
@@ -101,13 +102,29 @@ class Coords {
 // Rough box around all cities, to skip nodes cheaply before the exact distance check.
 const box = { lat0: Math.min(...CITIES.map((c) => c.lat - c.km / 111)) - 0.05, lat1: Math.max(...CITIES.map((c) => c.lat + c.km / 111)) + 0.05, lng0: Math.min(...CITIES.map((c) => c.lng - c.km / 80)) - 0.05, lng1: Math.max(...CITIES.map((c) => c.lng + c.km / 80)) + 0.05 };
 
-const path = process.argv[2] ?? "data/osm/iran-latest.osm.pbf";
+const path = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "data/osm/iran-latest.osm.pbf";
 const nodes = new Coords(), ways = new Coords();
 const found = new Map<string, { city: string; el: OsmElement }>();
 const tagsOf = (s: string[], keys: number[], vals: number[]) => { const t: Record<string, string> = {}; for (let i = 0; i < keys.length; i++) t[s[keys[i]]] = s[vals[i]]; return t; };
+// Stations for the getting-there notes. BRT platforms are only tagged as bus stops, so "BRT" in the name marks them.
+type Stop = { kind: "metro" | "brt" | "exit"; lat: number; lng: number; fa: string; en?: string; line?: string };
+const stops = new Map<string, Stop>();
+const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
+const transit = (el: OsmElement, la: number, ln: number) => {
+  const t = el.tags ?? {}, fa = t["name:fa"] || t.name, en = t["name:en"];
+  let s: Stop | null = null;
+  if (t.railway === "station" && (t.station === "subway" || t.station === "light_rail"))
+    s = { kind: "metro", lat: r5(la), lng: r5(ln), fa: fa.replace(/^ایستگاه\s+(مترو\s+)?/, ""), en: en?.replace(/\s+metro station$/i, "") };
+  else if (t.highway === "bus_stop" && /\bBRT\b|تندرو/.test(`${en} ${t.name}`))
+    s = { kind: "brt", lat: r5(la), lng: r5(ln), fa: fa.replace(/^ایستگاه\s+/, "").split(/\s+-\s+/)[0], en: en?.split(/\s+-\s+/)[0], line: en?.match(/BRT\s*(\d+)/)?.[1] };
+  else if (t.railway === "subway_entrance") s = { kind: "exit", lat: r5(la), lng: r5(ln), fa, en };
+  if (s) stops.set(`${el.type}/${el.id}`, s);
+};
 const keep = (el: OsmElement, la: number, ln: number) => {
   const city = inCity(la, ln);
-  if (city && toPlace(el)) found.set(`${el.type}/${el.id}`, { city, el });
+  if (!city) return;
+  transit(el, la, ln);
+  if (toPlace(el)) found.set(`${el.type}/${el.id}`, { city, el });
 };
 const t0 = Date.now();
 let nBlocks = 0;
@@ -155,7 +172,9 @@ for (const blk of blocks(path)) {
     });
   }
 }
-console.log(`Read ${nBlocks} blocks in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${found.size} places.`);
+console.log(`Read ${nBlocks} blocks in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${found.size} places, ${stops.size} stations and exits.`);
+writeFileSync("src/data/transit.json", JSON.stringify([...stops.values()]) + "\n");
+if (process.argv.includes("--transit-only")) process.exit(0);
 
 const db = createClient({ url: process.env.TURSO_DATABASE_URL || "file:data/kojo.db", authToken: process.env.TURSO_AUTH_TOKEN });
 await db.executeMultiple(`

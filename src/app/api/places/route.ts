@@ -1,5 +1,5 @@
 import { handle, num } from "@/lib/http";
-import { isOpenAt } from "@/lib/hours";
+import { iranNow, isOpenAt } from "@/lib/hours";
 import { attachImages, searchPlaces, TEHRAN } from "@/lib/osm";
 import type { CategoryId } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export const GET = (req: Request) =>
       categories: cats,
       limit: num(q.get("limit"), 150),
     });
-    const now = new Date();
+    const now = iranNow();
     let withOpen = places.map((p) => ({ ...p, openNow: isOpenAt(p, now) }));
     if (q.get("open") === "1") withOpen = withOpen.filter((p) => p.openNow === true);
     if (q.get("photos") === "1") withOpen = withOpen.filter((p) => p.wikidata || p.commons);
