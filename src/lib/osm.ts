@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { batch, db } from "./db";
-import { CATEGORIES, categorize } from "./categories";
+import { CATEGORIES } from "./categories";
+import { toPlace, type OsmElement } from "./osm-place";
 import { searchArea } from "./area";
 import type { CategoryId, Place } from "./types";
 
@@ -39,14 +40,6 @@ async function cacheGetMany<T>(keys: string[], maxAgeMs: number) {
   return out;
 }
 
-type OsmElement = {
-  type: "node" | "way" | "relation";
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: { lat: number; lon: number };
-  tags?: Record<string, string>;
-};
 
 async function overpass(query: string): Promise<OsmElement[]> {
   // Hedged requests: start the next mirror every 4s until one returns valid JSON; cancel the rest.
@@ -74,39 +67,6 @@ async function overpass(query: string): Promise<OsmElement[]> {
   } finally {
     stop.abort();
   }
-}
-
-export function toPlace(el: OsmElement): Place | null {
-  const t = el.tags ?? {};
-  const name = t["name:en"] || t.name;
-  const lat = el.lat ?? el.center?.lat;
-  const lng = el.lon ?? el.center?.lon;
-  if (!name || lat == null || lng == null) return null;
-  const cat = categorize(t);
-  if (!cat) return null;
-  const street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
-  const address = t["addr:full"] || [street, t["addr:district"] || t["addr:suburb"], t["addr:city"]].filter(Boolean).join(", ") || undefined;
-  const website = t.website || t["contact:website"] || t.url;
-  return {
-    id: `${el.type}/${el.id}`,
-    name,
-    nameLocal: t.name && t.name !== name ? t.name : undefined,
-    category: cat.category,
-    kind: cat.kind,
-    lat,
-    lng,
-    address,
-    openingHours: t.opening_hours,
-    website: website && /^https?:\/\//.test(website) ? website : website ? `https://${website}` : undefined,
-    phone: t.phone || t["contact:phone"],
-    cuisine: t.cuisine?.replace(/_/g, " ").replace(/;/g, ", "),
-    wheelchair: t.wheelchair,
-    diet: { vegetarian: t["diet:vegetarian"], vegan: t["diet:vegan"], halal: t["diet:halal"] },
-    outdoorSeating: t.outdoor_seating === "yes" ? true : undefined,
-    description: t["description:en"] || t.description,
-    wikidata: t.wikidata,
-    commons: t.wikimedia_commons?.startsWith("File:") ? t.wikimedia_commons : t.image?.match(/(File:[^?#]+)/)?.[1],
-  };
 }
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -157,9 +117,23 @@ function areaPlaces(area: ReturnType<typeof searchArea>, centre: { lat: number; 
   return p;
 }
 
-/** Real places around a point, from OpenStreetMap. Served from a shared area cache; stale areas refresh in the background. */
+/** Places from Kojo's own index (scripts/build-places.mts), or null where the index has nothing, so live OSM is used. */
+async function indexedPlaces(centre: { lat: number; lng: number }, radiusKm: number, cats?: CategoryId[]) {
+  const dLat = radiusKm / 111, dLng = radiusKm / (111 * Math.cos((centre.lat * Math.PI) / 180));
+  const catSql = cats?.length ? ` AND category IN (${cats.map(() => "?").join(",")})` : "";
+  const rows = (await db.prepare(`SELECT json FROM places WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?${catSql}`)
+    .all(centre.lat - dLat, centre.lat + dLat, centre.lng - dLng, centre.lng + dLng, ...(cats ?? []))) as { json: string }[];
+  if (rows.length) return rows.map((r) => JSON.parse(r.json) as Place);
+  // An empty answer inside an indexed city is a real "nothing here"; outside every indexed city, fall back to live OSM.
+  const near = await db.prepare("SELECT 1 FROM places WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? LIMIT 1").get(centre.lat - 0.2, centre.lat + 0.2, centre.lng - 0.2, centre.lng + 0.2);
+  return near ? [] : null;
+}
+
+/** Real places around a point, from OpenStreetMap: Kojo's own index where it covers the city, else the live area cache. */
 export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: number; categories?: CategoryId[]; limit?: number }) {
   const centre = { lat: opts.lat, lng: opts.lng };
+  const indexed = await indexedPlaces(centre, Math.min(Math.max(opts.radiusKm, 0.5), 15), opts.categories);
+  if (indexed) return nearest(indexed, centre, opts);
   const area = searchArea(opts.lat, opts.lng, opts.radiusKm, opts.categories);
   const row = (await db.prepare("SELECT json, fetched_at FROM place_cache WHERE key = ?").get(area.key)) as { json: string; fetched_at: number } | undefined;
   const age = row ? Date.now() - row.fetched_at : Infinity;
@@ -172,6 +146,10 @@ export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: n
   } else {
     places = await areaPlaces(area, centre, opts.categories);
   }
+  return nearest(places, centre, opts);
+}
+
+function nearest(places: Place[], centre: { lat: number; lng: number }, opts: { radiusKm: number; categories?: CategoryId[]; limit?: number }) {
   const r = Math.min(Math.max(opts.radiusKm, 0.5), 15);
   return places
     .filter((p) => !opts.categories?.length || opts.categories.includes(p.category))
@@ -183,7 +161,8 @@ export async function searchPlaces(opts: { lat: number; lng: number; radiusKm: n
 
 export async function getPlace(id: string): Promise<Place | null> {
   if (!/^(node|way|relation)\/\d+$/.test(id)) return null;
-  let place = await cacheGet<Place>("p:" + id, 7 * 24 * 3600_000);
+  const own = (await db.prepare("SELECT json FROM places WHERE id = ?").get(id)) as { json: string } | undefined;
+  let place = own ? (JSON.parse(own.json) as Place) : await cacheGet<Place>("p:" + id, 7 * 24 * 3600_000);
   if (!place) {
     const [type, num] = id.split("/");
     const els = await overpass(`[out:json][timeout:20];${type}(${num});out center tags;`).catch(() => nominatimLookup(type, num));

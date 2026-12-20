@@ -57,6 +57,11 @@ const SCHEMA = `
     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
     emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, user_id, emoji)
   );
+  -- Kojo's own place index, built from an OpenStreetMap extract by scripts/build-places.mts.
+  CREATE TABLE IF NOT EXISTS places (
+    id TEXT PRIMARY KEY, city TEXT NOT NULL, category TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS places_by_city ON places (city, lat, lng);
   -- Training log: every place shown, its factor scores, and what the group did. Never deleted when a group explores again.
   CREATE TABLE IF NOT EXISTS rec_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
