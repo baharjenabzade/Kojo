@@ -5,10 +5,11 @@ import { AppShell } from "@/components/Nav";
 import { AddToAdventure } from "@/components/AddToAdventure";
 import { MiniMap } from "@/components/MiniMap";
 import { PlaceArt } from "@/components/PlaceArt";
+import { PlaceCard } from "@/components/PlaceCard";
 import { SaveButton } from "@/components/SaveButton";
 import { CATEGORY_BY_ID } from "@/lib/categories";
-import { iranNow, weekHours, type DayHours } from "@/lib/hours";
-import { getPlace } from "@/lib/osm";
+import { iranNow, isOpenAt, weekHours, type DayHours } from "@/lib/hours";
+import { getPlace, searchPlaces } from "@/lib/osm";
 import { groupPicks } from "@/lib/adventure";
 import { gettingThere } from "@/lib/transit";
 import { cuisineLabel, kindLabel, localeOf, placeName } from "@/lib/i18n";
@@ -75,6 +76,10 @@ export default async function PlacePage({ params }: Props) {
   // shortcut: a fixed bar of 3 groups, raise it once Kojo has many groups.
   const picks = await groupPicks(place.id).catch(() => null);
   const popular = picks && picks.liked >= 3 ? picks : null;
+  const nearby = (await searchPlaces({ lat: place.lat, lng: place.lng, radiusKm: 1, limit: 9 }).catch(() => []))
+    .filter((p) => p.id !== place.id)
+    .slice(0, 8)
+    .map((p) => ({ ...p, openNow: isOpenAt(p, now) }));
   const diet = Object.entries(place.diet).filter(([, v]) => v && v !== "no").map(([k, v]) => (v === "only" ? t("{diet} only", { diet: t(k) }) : t(k)));
   const dest = `${place.lat},${place.lng}`;
   const cat = CATEGORY_BY_ID[place.category];
@@ -254,6 +259,18 @@ export default async function PlacePage({ params }: Props) {
             </div>
           </aside>
         </div>
+
+        {nearby.length > 0 && (
+          <section aria-labelledby="nearby-h" className="mt-8 border-t border-line pt-6">
+            <h2 id="nearby-h" className="display text-[24px] font-semibold text-pine">{t("Nearby")}</h2>
+            <p className="meta mt-0.5 text-[14px]">{t("Places within a kilometre, closest first.")}</p>
+            <ul className="-mx-1 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2">
+              {nearby.map((p) => (
+                <li key={p.id} className="w-[230px] shrink-0 snap-start sm:w-[250px]"><PlaceCard p={p} compact /></li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </AppShell>
   );

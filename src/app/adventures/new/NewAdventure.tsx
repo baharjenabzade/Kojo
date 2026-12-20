@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LoaderCircle, MapPin, Minus, Plus } from "lucide-react";
 import { CityPicker } from "@/components/CityPicker";
+import { ShamsiDatePicker } from "@/components/ShamsiDatePicker";
 import { api } from "@/lib/client";
 import { OCCASIONS } from "@/lib/categories";
 import { cityById, type City } from "@/lib/cities";
@@ -91,7 +92,11 @@ export function NewAdventure({ initialCity }: { initialCity: string }) {
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="date" label={t("Date")} error={errors.date}>
-          <input id="date" type="date" className="field" value={f.date} min={isoDay(new Date())} onChange={set("date")} {...inv("date")} />
+          {t.lang === "fa" ? (
+            <ShamsiDatePicker id="date" value={f.date} min={isoDay(new Date())} onChange={(date) => setF({ ...f, date })} {...inv("date")} />
+          ) : (
+            <input id="date" type="date" className="field" value={f.date} min={isoDay(new Date())} onChange={set("date")} {...inv("date")} />
+          )}
         </Field>
         <Field id="time" label={t("Time")} error={errors.time}>
           <input id="time" type="time" className="field" value={f.time} onChange={set("time")} {...inv("time")} />

@@ -75,6 +75,8 @@ export const FA: Record<string, string> = {
   "Opens {day} {time}": "{day} ساعت {time} باز می‌شود",
   "View on map": "دیدن روی نقشه",
   "Getting there": "چطور برسیم",
+  "Nearby": "همین نزدیکی",
+  "Places within a kilometre, closest first.": "جاهایی تا یک کیلومتری، نزدیک‌ترها اول.",
   "{h} h {m} min": "{h} ساعت و {m} دقیقه",
   "{h} h": "{h} ساعت",
   "{m} min": "{m} دقیقه",
