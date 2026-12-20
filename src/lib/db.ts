@@ -90,6 +90,7 @@ const MIGRATIONS = [
   "ALTER TABLE adventures ADD COLUMN answer_deadline INTEGER",
   "ALTER TABLE adventures ADD COLUMN meet_lat REAL",
   "ALTER TABLE adventures ADD COLUMN meet_lng REAL",
+  "ALTER TABLE adventures ADD COLUMN occasion TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)",
 ];
 const migrate = async () => {

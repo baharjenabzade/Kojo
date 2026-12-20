@@ -21,6 +21,7 @@ export type AdventureRow = {
   time: string;
   group_size: number;
   initial_pref: string;
+  occasion: string | null;
   host_id: string;
   status: AdventureStatus;
   round: number;
@@ -53,15 +54,15 @@ const nameOf = (u: { name: string }) => u.name;
 /** Place names for events: English (or OSM) name plus the Persian one for Farsi readers. */
 const placeVars = (p: Place, key = "place") => ({ [key]: p.name, [key + "Fa"]: p.nameLocal || p.name });
 
-export async function createAdventure(host: User, f: { name: string; city: string; lat: number; lng: number; date: string; time: string; groupSize: number; initialPref: string }) {
+export async function createAdventure(host: User, f: { name: string; city: string; lat: number; lng: number; date: string; time: string; groupSize: number; initialPref: string; occasion: string | null }) {
   let code = newCode();
   while (await byCode(code)) code = newCode();
   const now = Date.now();
   const id = "(SELECT id FROM adventures WHERE code = ?)";
   await batch([
     db.prepare(
-      "INSERT INTO adventures (code, name, city, lat, lng, date, time, group_size, initial_pref, host_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).bind(code, f.name, f.city, f.lat, f.lng, f.date, f.time, f.groupSize, f.initialPref, host.id, now),
+      "INSERT INTO adventures (code, name, city, lat, lng, date, time, group_size, initial_pref, occasion, host_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(code, f.name, f.city, f.lat, f.lng, f.date, f.time, f.groupSize, f.initialPref, f.occasion, host.id, now),
     db.prepare(`INSERT INTO members (adventure_id, user_id, joined_at) VALUES (${id}, ?, ?)`).bind(code, host.id, now),
     db.prepare(`INSERT INTO events (adventure_id, user_id, kind, text, created_at) VALUES (${id}, ?, 'created', ?, ?)`).bind(code, host.id, ev("{name} started “{title}”", { name: nameOf(host), title: f.name }), now),
   ]);
@@ -183,6 +184,7 @@ async function beginDiscovery(adv: AdventureRow, actorId: string | null) {
         members,
         pinned,
         initialPref: adv.initial_pref,
+        occasion: adv.occasion ?? undefined,
         taste,
       });
       await batch([
@@ -427,6 +429,7 @@ export async function viewState(adv: AdventureRow, viewer: User | null) {
     groupSize: adv.group_size,
     answerDeadline: adv.answer_deadline,
     initialPref: adv.initial_pref,
+    occasion: adv.occasion,
     status: adv.status,
     round: adv.round,
     winner: adv.winner,

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { CATEGORIES, CATEGORY_BY_ID } from "./categories";
+import { CATEGORIES, CATEGORY_BY_ID, OCCASIONS } from "./categories";
 import { isOpenAt } from "./hours";
 import { tasteHighlights, type Taste } from "./taste";
 import { attachImages, distanceKm, searchPlaces } from "./osm";
@@ -40,6 +40,8 @@ type Group = {
   members: Prefs[];
   pinned: Place[];
   initialPref?: string;
+  /** Who's going, from the new-plan chips: friends | couple | family | team. */
+  occasion?: string;
   /** True when the centre is the fair point between members' start points, not the host's meeting point. */
   fairCenter?: boolean;
   /** Learned from members' past adventures and saved places. */
@@ -55,6 +57,7 @@ export const WEIGHTS = {
   mood: 1, // share of mood votes this category suits, 0-1
   outdoorSeating: 0.8, // asked for fresh air and has outdoor seating
   openNow: 0.6, // listed open at the planned time
+  occasion: 1, // kind of place suits who's going (friends, couple, family, team)
   wellKnown: 0.6, // has a Wikidata or Commons entry
   website: 0.3,
   gemNotAsked: -1.5, // hidden gem nobody asked for
@@ -92,6 +95,7 @@ export function groupSummary(g: Group) {
   const budgets: number[] = [];
   const dists: number[] = [];
   const notes: string[] = [];
+  if (g.occasion === "family") constraints.add("kids"); // family outings skip bars and nightclubs
   for (const m of g.members) {
     for (const c of m.interests ?? []) interest[c] = (interest[c] ?? 0) + 1;
     for (const a of m.atmosphere ?? []) atmos[a] = (atmos[a] ?? 0) + 1;
@@ -108,6 +112,7 @@ export function groupSummary(g: Group) {
     budget: budgets.length ? Math.min(...budgets) : undefined,
     radiusKm: Math.min(12, Math.max(1, dists.length ? Math.min(...dists) : 5)),
     notes,
+    occasion: OCCASIONS.find((o) => o.id === g.occasion),
     fairCenter: !!g.fairCenter,
   };
 }
@@ -146,6 +151,7 @@ function scorePlaces(raw: Awaited<ReturnType<typeof searchPlaces>>, g: Group, s:
       mood: Object.entries(s.atmos).reduce((t, [a, n]) => t + (moods.includes(a) ? n : 0), 0) / size,
       outdoorSeating: s.atmos.outdoors && p.outdoorSeating ? 1 : 0,
       openNow: open === true ? 1 : 0,
+      occasion: s.occasion?.fits.includes(p.category) ? 1 : 0,
       wellKnown: p.wikidata || p.commons ? 1 : 0,
       website: p.website ? 1 : 0,
       gemNotAsked: p.category === "gems" && !s.interest.gems ? 1 : 0,
@@ -240,6 +246,7 @@ async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: 
             budget: s.budget ? "$".repeat(s.budget) + " (prices are not in the data; do not claim any)" : "not set",
             plannedFor: g.when.toISOString().slice(0, 16),
             hostIdea: g.initialPref || undefined,
+            occasion: s.occasion?.label,
             notes: s.notes,
             pastTaste: pastTaste(g),
           },

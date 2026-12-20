@@ -1,3 +1,4 @@
+import { OCCASIONS } from "@/lib/categories";
 import { createAdventure, lastMessage, myAdventures, winnerPlace } from "@/lib/adventure";
 import { handle } from "@/lib/http";
 import { TEHRAN } from "@/lib/osm";
@@ -16,7 +17,7 @@ export const GET = () =>
     };
   });
 
-type Body = { name?: string; hostName?: string; city?: string; lat?: number; lng?: number; date?: string; time?: string; groupSize?: number; initialPref?: string };
+type Body = { name?: string; hostName?: string; city?: string; lat?: number; lng?: number; date?: string; time?: string; groupSize?: number; initialPref?: string; occasion?: string };
 
 export const POST = (req: Request) =>
   handle(async () => {
@@ -41,6 +42,7 @@ export const POST = (req: Request) =>
       time: b.time!,
       groupSize: size,
       initialPref: (b.initialPref || "").trim().slice(0, 200),
+      occasion: OCCASIONS.some((o) => o.id === b.occasion) ? b.occasion! : null,
     });
     return { code };
   });

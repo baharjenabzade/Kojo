@@ -54,6 +54,14 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
+/** Who's going: an optional chip on a new plan that steers suggestions toward kinds of place that suit the outing. */
+export const OCCASIONS: { id: string; label: string; fits: CategoryId[] }[] = [
+  { id: "friends", label: "With friends", fits: ["games", "entertainment", "amusement", "restaurant", "cafe"] },
+  { id: "couple", label: "Just the two of us", fits: ["cafe", "restaurant", "culture", "outdoors"] },
+  { id: "family", label: "With family", fits: ["outdoors", "amusement", "culture", "restaurant"] },
+  { id: "team", label: "With colleagues", fits: ["restaurant", "games", "amusement", "cafe"] },
+];
+
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<CategoryId, Category>;
 
 /** Map raw OSM tags to a Kojo category. First match wins, so order matters. */

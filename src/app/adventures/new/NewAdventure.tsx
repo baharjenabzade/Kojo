@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LoaderCircle, MapPin, Minus, Plus } from "lucide-react";
 import { CityPicker } from "@/components/CityPicker";
 import { api } from "@/lib/client";
+import { OCCASIONS } from "@/lib/categories";
 import { cityById, type City } from "@/lib/cities";
 import { useT } from "@/components/Lang";
 import { translate, type Lang } from "@/lib/i18n";
@@ -35,6 +36,7 @@ export function NewAdventure({ initialCity }: { initialCity: string }) {
     time: "18:00",
     groupSize: 4,
     initialPref: params.get("pref") ?? "",
+    occasion: "",
   });
   const [city, setCity] = useState(() => cityById(initialCity));
   const [spot, setSpot] = useState<Spot>(() => centre(city, t.lang));
@@ -149,6 +151,17 @@ export function NewAdventure({ initialCity }: { initialCity: string }) {
           <span className="meta">{t("people, including you")}</span>
         </div>
       </Field>
+      <div>
+        <span id="occasion-l" className="label">{t("Who's going? (optional)")}</span>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="occasion-l">
+          {OCCASIONS.map((o) => (
+            <button key={o.id} type="button" aria-pressed={f.occasion === o.id} className="chip min-h-11 px-4 text-[15px]" onClick={() => setF({ ...f, occasion: f.occasion === o.id ? "" : o.id })}>
+              {t(o.label)}
+            </button>
+          ))}
+        </div>
+        <p className="meta mt-1">{t("Kojo leans toward places that suit the outing.")}</p>
+      </div>
       <Field id="initialPref" label={t("Any idea to start with? (optional)")} hint={t("Kojo uses this as a hint, alongside everyone's answers.")}>
         <textarea id="initialPref" className="field min-h-20 py-3" value={f.initialPref} onChange={set("initialPref")} placeholder={t("Coffee and a walk, maybe a board game café…")} maxLength={200} />
       </Field>
