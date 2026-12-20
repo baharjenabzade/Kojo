@@ -62,10 +62,10 @@ export const FA: Record<string, string> = {
 
   // Landing
   "Explore the city": "شهر را بگرد",
-  "Join a group": "پیوستن به گروه",
+  "Join a group": "بیو تو گروه :)",
   "Open kojo": "ورود به کوجو",
   "Your city has more to offer.": "شهرت خیلی بیشتر از این‌ها دارد.",
-  "Your city has *more* to offer.": "شهرت خیلی *بیشتر از این‌ها* دارد.",
+  "Your city has *more* to offer.": "کاکو بزن بریم یه ور جدیدی",
   "kojo?": "کوجو؟",
   "Example": "نمونه",
   "Coming from somewhere else?": "از جای دیگه‌ای میای؟",
@@ -285,8 +285,8 @@ export const FA: Record<string, string> = {
   "Who's finished": "چه کسانی تمام کرده‌اند",
   "Shirazi for “where?”": "یعنی «کجا؟» به لهجه‌ی شیرازی",
   "Discover interesting places, explore new experiences, and find somewhere everyone actually wants to go.":
-    "جاهای جالب را کشف کن، تجربه‌های تازه پیدا کن و جایی را انتخاب کن که همه واقعاً دلشان بخواهد بروند.",
-  "Start an adventure": "یک برنامه بچین",
+    "وُیسین عامو جَر نکنین وُیسین ببینیم کجو میگه کجو بریم هممون راضی باشیم!",
+  "Start an adventure": "بیشینیم ؟",
   "No account needed. Real places from OpenStreetMap.": "بدون ثبت‌نام. جاهای واقعی از اوپن‌استریت‌مپ.",
   "Illustrated café courtyard with orange walls, a tall tree and orange chairs around small tables": "نقاشی حیاط یک کافه با دیوارهای نارنجی، یک درخت بلند و صندلی‌های نارنجی دور میزهای کوچک",
   "Illustrated street café with a green awning, outdoor tables, a lamp post and dappled sunlight":
@@ -479,7 +479,7 @@ export const FA: Record<string, string> = {
   "See the result": "دیدن نتیجه",
   "Pick a nickname so the group knows it's you.": "یک اسم مستعار انتخاب کن تا گروه بداند تویی.",
   "{a} of {b} already in": "{a} از {b} نفر آمده‌اند",
-  "Join the group": "پیوستن به گروه",
+  "Join the group": "بیو تو گروه :)",
   "No account needed. Your answers and votes stay private.": "ثبت‌نام لازم نیست. جواب‌ها و رأی‌هایت پنهان می‌مانند.",
   "Your adventure is ready. Invite the group!": "برنامه‌ات آماده است. دوستانت را دعوت کن!",
   "Invite people": "دعوت از دیگران",
