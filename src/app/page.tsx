@@ -90,7 +90,7 @@ export default async function Landing() {
         {/* First viewport: the promise on the left, the world on the right, the vote floating between them. */}
         <section className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 pb-16 pt-10 sm:px-8 lg:grid-cols-12 lg:gap-6 lg:pt-14">
           <div className="lg:col-span-5">
-            <h1 className="hero-rise display text-[clamp(2.8rem,6.4vw,5.25rem)] font-bold leading-[0.96] text-pine [text-wrap:balance]">
+            <h1 className="hero-rise display text-[clamp(2.8rem,6.4vw,5.28rem)] font-bold leading-[0.96] text-pine [text-wrap:balance]">
               {heroLead}
               <span className="relative inline-block text-forest">
                 {heroEm}
