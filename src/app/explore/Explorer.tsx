@@ -214,7 +214,7 @@ export function Explorer({ initialCity }: { initialCity: string }) {
           ) : (
             <>
               <p className="meta mb-3 px-1">{t("{n} places within {km}", { n: places.length, km: fmtKm(radius, t.lang).replace(/[.٫]0/, "") })}</p>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:max-h-[calc(100dvh-25rem)] lg:overflow-y-auto lg:pe-1">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-h-[calc(100dvh-25rem)] lg:overflow-y-auto lg:pe-1">
                 {places.slice(0, 60).map((p) => (
                   <li key={p.id} onMouseEnter={() => setSelected(p.id)} onFocus={() => setSelected(p.id)}>
                     <PlaceCard p={p} compact />

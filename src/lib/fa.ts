@@ -774,6 +774,9 @@ export const FA: Record<string, string> = {
 
   // Server messages
   "Something went wrong.": "مشکلی پیش آمد.",
+  "Too many requests. Wait a little and try again.": "درخواست‌ها زیاد شد. کمی صبر کن و دوباره امتحان کن.",
+  "You've made a lot of plans today. Try again tomorrow.": "امروز برنامه‌های زیادی ساختی. فردا دوباره امتحان کن.",
+  "This plan has explored a lot today. Try again tomorrow.": "این برنامه امروز زیاد گشته. فردا دوباره امتحان کن.",
   "The server sent an unreadable answer.": "جواب سرور قابل خواندن نبود.",
   "We couldn't find an adventure with that code.": "برنامه‌ای با این کد پیدا نکردیم.",
   "Join this adventure first.": "اول به این برنامه بپیوند.",

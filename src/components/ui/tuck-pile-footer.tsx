@@ -100,7 +100,7 @@ export function nextPin(pinned: number | null, clicked: number): number | null {
 }
 // #endregion
 
-const HAND = "'Gochi Hand',var(--font-vazir),'Comic Sans MS',cursive"
+const HAND = "var(--font-gochi),var(--font-vazir),'Comic Sans MS',cursive"
 
 const CSS =
   ".tpf-root{position:relative;box-sizing:border-box;width:100%;display:flex;flex-direction:column;overflow:hidden;container-type:inline-size;" +
@@ -149,7 +149,7 @@ const CSS =
   ".tpf-col{min-width:0}" +
   ".tpf-ct{margin:0 0 14px;font-size:11px;line-height:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8a8a82}" +
   ".tpf-ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}" +
-  ".tpf-a{position:relative;display:inline-flex;align-items:center;gap:7px;padding:2px 0;font-size:14.5px;line-height:18px;color:#e9e8e4;text-decoration:none;" +
+  ".tpf-a{position:relative;display:inline-flex;align-items:center;gap:7px;padding:5px 0;font-size:14.5px;line-height:18px;color:#e9e8e4;text-decoration:none;" +
   "outline:none;border-radius:2px;transition:color .3s ease}" +
   ".tpf-a>b{font-weight:inherit;position:relative}" +
   ".tpf-a>b::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:100% 50%;" +
@@ -354,9 +354,6 @@ export default function TuckPileFooter({
 
   return (
     <footer ref={root} className={rootCls} style={{ minHeight: height, background: "#141414", color: "#f2f1ee", ...style }} aria-label={labels.footer}>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" />
       <style>{CSS}</style>
 
       <div className="tpf-top">

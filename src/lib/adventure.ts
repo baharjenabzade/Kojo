@@ -8,6 +8,7 @@ import { tasteFrom, type TasteRow } from "./taste";
 import { split } from "./split";
 import { tally } from "./tally";
 import { publicId as pub, type User } from "./session";
+import { DAY, limit } from "./limit";
 import type { AdventureStatus, CategoryId, Place, Prefs, Rec } from "./types";
 
 export type AdventureRow = {
@@ -142,6 +143,7 @@ async function recsFor(advId: number, round: number): Promise<Rec[]> {
 
 export async function startDiscovery(adv: AdventureRow, user: User) {
   if (adv.host_id !== user.id) throw new Error("Only the host can start discovery.");
+  await limit(`discover:${adv.id}`, 6, DAY, "This plan has explored a lot today. Try again tomorrow.");
   if (adv.status !== "lobby" && !(adv.status === "done" && !adv.winner)) throw new Error("Discovery has already started.");
   // In the lobby, wait for everyone who joined, unless the answer window has closed.
   if (adv.status === "lobby") {

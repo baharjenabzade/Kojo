@@ -5,6 +5,7 @@ import {
 import { CATEGORIES } from "@/lib/categories";
 import { handle } from "@/lib/http";
 import { roundPoint } from "@/lib/meeting";
+import { clientIp, HOUR, limit, MINUTE } from "@/lib/limit";
 import { getPlace } from "@/lib/osm";
 import { ATMOSPHERES, CONSTRAINTS } from "@/lib/recommend";
 import { currentUser, ensureUser } from "@/lib/session";
@@ -14,7 +15,10 @@ type Ctx = { params: Promise<{ code: string }> };
 
 async function load(ctx: Ctx) {
   const adv = await byCode((await ctx.params).code);
-  if (!adv) throw new Error("We couldn't find an adventure with that code.");
+  if (!adv) {
+    await limit(`code-miss:${await clientIp()}`, 30, HOUR); // slows down guessing codes
+    throw new Error("We couldn't find an adventure with that code.");
+  }
   return adv;
 }
 
@@ -79,7 +83,7 @@ export const POST = (req: Request, ctx: Ctx) =>
       case "visit": await recordVisit(adv, user, !!b.went, b.rating == null ? null : Number(b.rating)); break;
       case "expense": await addExpense(adv, user, Number(b.amount), String(b.note ?? "")); break;
       case "unexpense": await removeExpense(adv, user, Number(b.id)); break;
-      case "message": await sendMessage(adv, user, String(b.text ?? "")); break;
+      case "message": await limit(`msg:${user.id}`, 30, MINUTE); await sendMessage(adv, user, String(b.text ?? "")); break;
       case "react": await toggleReaction(adv, user, Number(b.id), String(b.emoji ?? "")); break;
       case "pin": {
         const place = await getPlace(String(b.placeId));

@@ -4,6 +4,7 @@ import { handle } from "@/lib/http";
 import { TEHRAN } from "@/lib/osm";
 import { currentUser, ensureUser } from "@/lib/session";
 import { getT } from "@/lib/lang";
+import { clientIp, DAY, limit } from "@/lib/limit";
 
 export const GET = () =>
   handle(async () => {
@@ -32,6 +33,8 @@ export const POST = (req: Request) =>
     const size = Number(b.groupSize);
     if (!Number.isInteger(size) || size < 2 || size > 30) errors.groupSize = t("Groups are 2 to 30 people.");
     if (Object.keys(errors).length) return Response.json({ errors }, { status: 422 });
+    // Each plan can run discovery, which calls Claude: cap how many one visitor can make.
+    await limit(`plan:${await clientIp()}`, 20, DAY, "You've made a lot of plans today. Try again tomorrow.");
     const user = await ensureUser(b.hostName);
     const code = await createAdventure(user, {
       name: b.name!.trim().slice(0, 60),

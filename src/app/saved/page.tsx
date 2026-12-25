@@ -72,7 +72,7 @@ export default function SavedPage() {
           groups.map(([name, list]) => (
             <section key={name} className="mt-8" aria-labelledby={`s-${name}`}>
               <h2 id={`s-${name}`} className="text-[16px] font-bold text-pine">{name} <span className="font-normal text-ink-soft tabular">{list.length.toLocaleString(t.lang === "fa" ? "fa-IR" : "en-GB")}</span></h2>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {list.map((s) => (
                   <li key={s.place.id} className="space-y-2">
                     <PlaceCard p={s.place} compact />

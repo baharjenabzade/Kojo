@@ -79,6 +79,14 @@ const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT, adventure_id INTEGER NOT NULL REFERENCES adventures(id) ON DELETE CASCADE,
     user_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL
   );
+  -- Sign-in sessions: the cookie holds a random token, stored here only as its SHA-256.
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
+  CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, n INTEGER NOT NULL
+  );
 `;
 
 let schema: Promise<void> | undefined;
@@ -92,6 +100,8 @@ const MIGRATIONS = [
   "ALTER TABLE adventures ADD COLUMN meet_lng REAL",
   "ALTER TABLE adventures ADD COLUMN occasion TEXT",
   "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)",
+  // 1 once the user has a session; from then on their old id-in-cookie no longer signs them in.
+  "ALTER TABLE users ADD COLUMN session_only INTEGER",
 ];
 const migrate = async () => {
   await client.executeMultiple(SCHEMA);

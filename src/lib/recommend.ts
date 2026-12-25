@@ -8,6 +8,7 @@ import { attachImages, distanceKm, searchPlaces } from "./osm";
 import { fmtNum, translate } from "./i18n";
 import { addExploration } from "./explore";
 import { groupFit } from "./fairness";
+import { allow, DAY } from "./limit";
 import type { CategoryId, Place, Prefs, Rec } from "./types";
 
 export const ATMOSPHERES = [
@@ -212,6 +213,8 @@ const Picks = z.object({
 
 async function askClaude(pool: Scored[], s: ReturnType<typeof groupSummary>, g: Group, forcedIds: string[]) {
   if (!process.env.ANTHROPIC_API_KEY) return null;
+  // Spending guard: past the daily cap, groups get the built-in ranking instead.
+  if (!(await allow("claude:day", Number(process.env.CLAUDE_DAILY_CAP) || 300, DAY))) return null;
   const client = new Anthropic({ timeout: 60_000 });
   const list = pool.map((p) => ({
     id: p.id,
